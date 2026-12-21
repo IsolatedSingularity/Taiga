@@ -1,0 +1,10 @@
+{
+  "device": [
+    44100,
+    -16,
+    2
+  ],
+  "piano_decode_and_progress_ms": 173,
+  "piano_toggle_leaves_wind_running": true,
+  "mute_and_inactive_silence_music": true
+}

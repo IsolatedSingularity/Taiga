@@ -1,0 +1,78 @@
+SNOW v8 RESEARCH AND IMPLEMENTATION
+2026-11-03, America/Edmonton
+
+CONFIRMED BRIEF
+Connected exterior/interior exploration; manual weather changes only; Low sun
+at startup; Cold rain replaces Blue hour; only the left weather selector.
+
+ARCHITECTURE AND MATERIAL
+Primary scale reference: Grande Dixence, 285 m high and 700 m crest, with a
+200 m base and regular construction joints. Studied scale, repeated small
+features and massive structural depth rather than copying its geometry.
+https://www.grande-dixence.ch/fr/amenagement/barrages/grande-dixence-76/
+Piranesi's Carceri supplied low viewpoints, nested depth and vast internal
+spaces with small human scale cues. The complex is an original design.
+https://www.metmuseum.org/art/collection/search/337725
+The v8 form has hollow cores, wings, pressure bodies, high crowns, piers,
+galleries and bridges. Only ground-level routes are walkable. Rendered/collision
+geometry is identical in current and intermediate profiles. Bounds are expanded
+for the kilometre-scale envelope; the primary heights are 500-720 m.
+
+Concrete by Rob Tuytel, CC0, Poly Haven. Albedo, OpenGL normal and roughness
+maps use the published 4 m material dimensions. Downloaded through the public
+API, verified against its MD5s. Powered by Poly Haven.
+https://polyhaven.com/a/concrete
+https://github.com/Poly-Haven/Public-API
+World-space blending, construction joints, frost and runoff supplement the
+photographic maps. This is artistic real-time shading, not a validated BSDF.
+
+SNOW AND RAIN
+Colin Barre-Brisebois, deformable snow in Arkham Origins: material layers,
+height-map accumulation and normal/detail composition, adapted to this engine.
+https://colinbarrebrisebois.com/wp-content/uploads/2022/06/s4614-dx11-rendering-gameworks-batman-arkham-origins.pdf
+Sebastien Lagarde's wet-surface work: material darkening, surface roughness
+and view-dependent reflection rather than a uniform glossy coat.
+https://seblagarde.wordpress.com/2013/03/19/water-drop-3a-physically-based-wet-surfaces/
+NWS ground blizzard: distinguish low transported snow from suspended snowfall.
+https://www.weather.gov/safety/winter-ground-blizzard
+Footprints now displace the rendered surface by up to 11.5 cm; compression,
+powder rims and wetness change material response. Separate streaked rainfall
+is depth/terrain/cover tested. Low ground drift and suspended storm curtains
+share world-space wind advection. Original 18,000-particle snow integrator,
+species, seed and numerical acceptance thresholds remain unchanged.
+These are authored weather effects, not thermal/hydrological microphysics.
+Ground collision follows the original terrain, without the tiny footprint
+surface displacement. Reflection is a sky/light approximation, not full scene
+ray-traced reflection. Roof snow accumulation and vertical traversal are absent.
+
+SOUND
+Inspected Sound Physics Remastered's actual SoundPhysics.java: occlusion,
+material reflectivity, ray bounces, low-pass paths and OpenAL effects. Used as
+conceptual research only. No GPL mod code or asset was incorporated.
+https://github.com/henkelmax/sound-physics-remastered
+Frictional Games, Samuel Justice on SOMA: sound grounded in the size and
+material of real spaces, and contact-recording/resonance texture principles.
+https://frictionalgames.com/2015-09-soma-behind-the-sound/
+V8 sound is original local synthesis: low inharmonic modes, audible formant
+roughness, periodic filtered noise, modulation and soft saturation. Original
+rain/slush banks are separate from wind. Seed 819510 and SHA256s are retained.
+Twenty bounded probes against live geometry/terrain drive sparse early return
+travel times at 343 m/s and snow/concrete filtering. A filtered diffusion tail
+is an approximation, not a full wave solve or complete propagation engine.
+Sixteen bounded reflection voices preserve busy tails; new returns may be
+omitted at exhaustion. Smooth low-pass bed paths respond to obstruction.
+Geometry and structural-bed crossfades share the exact morph weights.
+Probing and return synthesis use separate bounded workers after measured
+frame-loop spikes. Playback compensates for elapsed queue time; very short
+returns can be omitted under load. Default scene resolution is 0.75 with
+adaptive GPU budgeting and a monotonic frame limiter. The mix is
+gain staged at 0.68, with the existing 0.95 constructive peak limit retained.
+Real SDL PCM, mute/focus and natural tail duration are checked. Subjective
+headphone listening is not claimed. No external audio pack or paid service.
+
+RELEASE EVIDENCE
+Previous/source-v7.zip is the full pre-change source/assets/evidence snapshot,
+and Previous/Snow-v7.exe is the exact preceding binary. Current production
+renders, tests, GPU coupling, package matching and launcher reports are under
+source/validation/v8. Superseded automatic-clock, fade/replacement and removed
+settings-tab tests are archived, replaced by explicit current behavior tests.

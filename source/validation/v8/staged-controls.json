@@ -1,0 +1,286 @@
+{
+  "median_frame_work_ms": 3.7505498621612787,
+  "median_frame_sleep_ms": 13.019866837809483,
+  "renderer": "AMD Radeon(TM) 860M Graphics",
+  "display": [
+    1280,
+    800
+  ],
+  "internal_resolution": [
+    320,
+    200
+  ],
+  "seconds": 49.01071129972115,
+  "frames": 2572,
+  "median_fps": 58.57,
+  "p95_frame_ms": 23.18,
+  "median_gpu_ms": 7.2,
+  "audio_initialized": true,
+  "audio_driver": [
+    44100,
+    -16,
+    2
+  ],
+  "footsteps_played": 0,
+  "position": [
+    -46.0,
+    2.6103529930114746,
+    -281.4498596191406
+  ],
+  "gust": 0.957377723717775,
+  "input_events": [
+    {
+      "time": 0.8,
+      "key": "e"
+    },
+    {
+      "time": 7.51,
+      "key": "q"
+    },
+    {
+      "time": 8.22,
+      "key": "escape"
+    },
+    {
+      "time": 8.31,
+      "key": "down"
+    },
+    {
+      "time": 8.41,
+      "key": "return"
+    },
+    {
+      "time": 8.51,
+      "key": "f12"
+    },
+    {
+      "time": 9.11,
+      "key": "escape"
+    },
+    {
+      "time": 9.4,
+      "key": "t"
+    },
+    {
+      "time": 10.02,
+      "key": "2"
+    },
+    {
+      "time": 11.02,
+      "key": "m"
+    },
+    {
+      "time": 12.01,
+      "key": "m"
+    },
+    {
+      "time": 14.01,
+      "key": "3"
+    },
+    {
+      "time": 18.01,
+      "key": "4"
+    },
+    {
+      "time": 22.02,
+      "key": "1"
+    },
+    {
+      "time": 23.01,
+      "key": "p"
+    },
+    {
+      "time": 23.81,
+      "key": "p"
+    },
+    {
+      "time": 28.0,
+      "key": "f11"
+    },
+    {
+      "time": 29.0,
+      "key": "f11"
+    },
+    {
+      "time": 30.01,
+      "key": "f3"
+    },
+    {
+      "time": 31.01,
+      "key": "f3"
+    },
+    {
+      "time": 32.01,
+      "key": "f2"
+    },
+    {
+      "time": 32.31,
+      "key": "f2"
+    },
+    {
+      "time": 32.6,
+      "key": "f2"
+    }
+  ],
+  "ui_actions": [
+    {
+      "time": 8.41,
+      "action": "state",
+      "value": 1
+    },
+    {
+      "time": 8.81,
+      "action": "state",
+      "value": 2
+    },
+    {
+      "time": 10.02,
+      "action": "state",
+      "value": 1
+    },
+    {
+      "time": 14.01,
+      "action": "state",
+      "value": 2
+    },
+    {
+      "time": 18.01,
+      "action": "state",
+      "value": 3
+    },
+    {
+      "time": 22.02,
+      "action": "state",
+      "value": 0
+    },
+    {
+      "time": 23.01,
+      "action": "setting",
+      "value": [
+        "piano",
+        true
+      ]
+    },
+    {
+      "time": 23.81,
+      "action": "setting",
+      "value": [
+        "piano",
+        false
+      ]
+    },
+    {
+      "time": 30.01,
+      "action": "setting",
+      "value": [
+        "scale",
+        1.0
+      ]
+    },
+    {
+      "time": 31.01,
+      "action": "setting",
+      "value": [
+        "scale",
+        0.5
+      ]
+    },
+    {
+      "time": 32.01,
+      "action": "setting",
+      "value": [
+        "pixels",
+        1
+      ]
+    },
+    {
+      "time": 32.31,
+      "action": "setting",
+      "value": [
+        "pixels",
+        3
+      ]
+    },
+    {
+      "time": 32.6,
+      "action": "setting",
+      "value": [
+        "pixels",
+        2
+      ]
+    }
+  ],
+  "muted": false,
+  "soft_steps": 0,
+  "dense_steps": 0,
+  "pixel_size": 2,
+  "particles": 18000,
+  "particle_backend": "OpenGL transform feedback",
+  "footprints": 0,
+  "particle_contacts": 3770920,
+  "sky_state": "Low sun",
+  "sky_time": 0.0,
+  "storm": 0.0,
+  "landmark_index": 0,
+  "structure_profile": [
+    220.0,
+    300.0,
+    500.0,
+    112.0,
+    325.0,
+    430.0,
+    270.0,
+    68.0
+  ],
+  "rain": 0.0,
+  "landmark_swaps": 1,
+  "landmark_visibility": 1.0,
+  "structure_events": 2,
+  "spatial_echoes": 0,
+  "skipped_echoes": 0,
+  "structure_responses": 1,
+  "listening_seconds": 3.4120680000633,
+  "autowalk": false,
+  "photographs": [
+    "C:\\Users\\hunkb\\Downloads\\Taiga\\source\\validation\\v8\\photos\\Snow-20261103-001500-925823200.png"
+  ],
+  "winter_air": {
+    "crystals": 0.0,
+    "ice_fog": 0.0,
+    "ground_drift": 0.12323449001299583
+  },
+  "piano_started": 1,
+  "piano_enabled": false,
+  "camera_sway": true,
+  "mouse_captured": false,
+  "menu_open": false,
+  "menu_page": 0,
+  "windowed": true,
+  "settings": {
+    "master": 0.75,
+    "wind": 0.8,
+    "music": 0.32,
+    "structures": 0.8,
+    "piano": false,
+    "sway": true,
+    "exposure": 1.0,
+    "sensitivity": 1.0,
+    "pixels": 2,
+    "scale": 0.5
+  },
+  "active": true,
+  "window_size": [
+    1280,
+    800
+  ],
+  "gl_viewport": [
+    0,
+    0,
+    1280,
+    800
+  ],
+  "context_initial_framebuffer_size": [
+    1280,
+    800
+  ]
+}

@@ -1,0 +1,49 @@
+SNOW WEATHER REVISION: VERIFIED DELIVERY
+
+Installed: Desktop / Snow / Snow.exe
+SHA-256: 095f9f1f69dfa6c64d3191232bae63b60c3fcaf7e83ca8d2b4b6e5cbd9685c95
+Previous executable: Desktop / Snow / Previous / Snow-atmosphere-v2.exe
+Previous editable source: Desktop / Snow / Previous / source-atmosphere-v2
+
+Native Windows application: SDL2, OpenGL 3.3, ModernGL. No browser or server.
+No runtime download, Python installation, account or cloud service required.
+
+Actual installed-build walkthrough, 20 seconds, AMD Radeon 860M:
+Display 1920 x 1200; deliberate internal pixel grid 640 x 400.
+Median 60.1 fps; p95 frame 17.94 ms.
+Median GPU time 8.05 ms.
+34 footfalls, 34 imprints; music started and audio initialized.
+Packaged night walkthrough: median 60.08 fps, p95 17.94 ms.
+These are bounded local checks at the default pixel style, not a guarantee for all
+views, hardware, or finer render settings.
+
+14 invariant/behavior tests passed. Production-render checks passed:
+- Macro dune CPU/GPU height difference across 256 sample points:
+  0.00000258 metres.
+- Particle contribution is visible in both calm and gust frames.
+- Footprint pixels are visible and their contrast drops during simulated filling.
+- Wind fronts have lulls, bursts and direction changes.
+- Regional curl has opposing velocities and near-zero divergence before the
+  artistic terrain boundary adjustment. Particles show inertia and surface contact.
+- Sunset is continuous from +6 to -18 degrees over 24 minutes, then stays night.
+  Selected phases were rendered; this was not a continuous 24-minute soak test.
+- Real mixer decoding, playback progress, mute and independent piano controls pass.
+- Original foley and piano audio assets are byte-identical to the previous build.
+- The packaged build handled F1, F2, P, M, Tab and both F11 transitions in the
+  normal desktop session. These are injected SDL event-handler checks, not a
+  claim of physical keyboard/mouse testing.
+
+An initial sandboxed F11 check failed with Windows DISP_CHANGE_FAILED. The same
+EXE and event sequence passed when launched in the normal desktop session.
+The failed-run log is preserved with validation evidence; it was not suppressed.
+
+Visuals were reviewed from production renderer captures at sunset, gust, sky,
+twilight, night, and looking back at footprints, plus extracted preview frames.
+The 15-second silent preview cuts between three five-second clips at different
+in-game times. It does not represent a 15-second sunset-to-night cycle.
+Audio playback was checked programmatically; no claim of subjective audition.
+
+Research notes explain the natural references, approximate models, artistic
+choices, and limitations. This is a stylized environment, not a validated
+weather, astronomical, erosion, or acoustic simulation. Larger dunes stay fixed;
+wind moves snow above them, and the local footprint map gradually fills.

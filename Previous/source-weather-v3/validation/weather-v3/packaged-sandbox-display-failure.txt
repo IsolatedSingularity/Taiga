@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "snow.py", line 428, in <module>
+  File "snow.py", line 331, in main
+pygame.error: ChangeDisplaySettingsEx() failed: DISP_CHANGE_FAILED

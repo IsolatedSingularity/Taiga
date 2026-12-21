@@ -1,0 +1,42 @@
+{
+  "renderer": "AMD Radeon(TM) 860M Graphics",
+  "display": [
+    1920,
+    1200
+  ],
+  "internal_resolution": [
+    640,
+    400
+  ],
+  "seconds": 12.015468599973246,
+  "frames": 601,
+  "median_fps": 60.08,
+  "p95_frame_ms": 17.94,
+  "median_gpu_ms": 7.86,
+  "audio_initialized": true,
+  "footsteps_played": 20,
+  "position": [
+    8.364883422851562,
+    1.3010562658309937,
+    13.196805000305176
+  ],
+  "gust": 0.07898270309294772,
+  "input_events": [],
+  "muted": false,
+  "soft_steps": 14,
+  "pixel_size": 3,
+  "particles": 8400,
+  "footprints": 20,
+  "particle_contacts": 738961,
+  "sun_elevation_degrees": -18.0,
+  "piano_started": 1,
+  "piano_enabled": true,
+  "camera_sway": true,
+  "mouse_captured": false,
+  "help_visible": false,
+  "windowed": false,
+  "gl_framebuffer_size": [
+    1920,
+    1200
+  ]
+}

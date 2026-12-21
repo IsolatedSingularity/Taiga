@@ -1,0 +1,23 @@
+SKY AND TYPE CREDITS
+
+Kloofendal 48d Partly Cloudy (Pure Sky)
+Greg Zaal (original photography), Jarod Guest (sky edits), Poly Haven.
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+CC0: https://polyhaven.com/license
+Modifications: chroma-derived cloud matte, removal of the photographed sun,
+reduced size and floating-point texture conversion, artistic relighting and
+slow deformation in the game. Not a physically relightable cloud volume.
+
+Deep Star Maps 2020
+NASA/Goddard Space Flight Center Scientific Visualization Studio.
+Visualization: Ernie Wright.
+https://svs.gsfc.nasa.gov/4851/
+Public-domain use: https://svs.gsfc.nasa.gov/help/
+Catalogue-based map from Hipparcos, Tycho and Gaia, converted to float16,
+mip-filtered, dimmed and rotated for this scene. No endorsement implied.
+
+Instrument Sans
+Copyright 2022 The Instrument Sans Project Authors.
+https://github.com/google/fonts/tree/main/ofl/instrumentsans
+SIL Open Font License 1.1. Full license: assets/InstrumentSans-OFL.txt.
+The font is bundled with the application and does not need installation.

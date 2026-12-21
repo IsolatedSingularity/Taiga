@@ -1,0 +1,104 @@
+{
+  "median_frame_work_ms": 2.3900000378489494,
+  "median_frame_sleep_ms": 14.276666628817717,
+  "renderer": "AMD Radeon(TM) 860M Graphics",
+  "display": [
+    1280,
+    800
+  ],
+  "internal_resolution": [
+    480,
+    300
+  ],
+  "seconds": 4.004329900257289,
+  "frames": 113,
+  "median_fps": 58.56,
+  "p95_frame_ms": 24.83,
+  "median_gpu_ms": 5.95,
+  "audio_initialized": true,
+  "audio_driver": [
+    44100,
+    -16,
+    2
+  ],
+  "footsteps_played": 0,
+  "position": [
+    -58.0,
+    -3.312551975250244,
+    -530.0
+  ],
+  "gust": 0.21750346825524886,
+  "input_events": [],
+  "ui_actions": [],
+  "muted": false,
+  "soft_steps": 0,
+  "dense_steps": 0,
+  "pixel_size": 2,
+  "particles": 18000,
+  "particle_backend": "OpenGL transform feedback",
+  "footprints": 0,
+  "particle_contacts": 349756,
+  "sky_state": "Cold rain",
+  "sky_time": 450.0,
+  "storm": 0.0,
+  "landmark_index": 1,
+  "structure_profile": [
+    252.0,
+    350.0,
+    570.0,
+    162.0,
+    370.0,
+    335.0,
+    390.0,
+    94.0
+  ],
+  "rain": 1.0,
+  "landmark_swaps": 0,
+  "landmark_visibility": 1.0,
+  "structure_events": 0,
+  "spatial_echoes": 0,
+  "skipped_echoes": 0,
+  "structure_responses": 0,
+  "listening_seconds": 0.0,
+  "autowalk": false,
+  "photographs": [],
+  "winter_air": {
+    "crystals": 0.861029235130533,
+    "ice_fog": 0.2699824837720295,
+    "ground_drift": 0.0
+  },
+  "piano_started": 0,
+  "piano_enabled": false,
+  "camera_sway": true,
+  "mouse_captured": false,
+  "menu_open": false,
+  "menu_page": 0,
+  "windowed": true,
+  "settings": {
+    "master": 0.75,
+    "wind": 0.8,
+    "music": 0.32,
+    "structures": 0.8,
+    "piano": false,
+    "sway": true,
+    "exposure": 1.0,
+    "sensitivity": 1.0,
+    "pixels": 2,
+    "scale": 0.75
+  },
+  "active": true,
+  "window_size": [
+    1280,
+    800
+  ],
+  "gl_viewport": [
+    0,
+    0,
+    1280,
+    800
+  ],
+  "context_initial_framebuffer_size": [
+    1280,
+    800
+  ]
+}

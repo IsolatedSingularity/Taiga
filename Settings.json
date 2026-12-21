@@ -1,0 +1,13 @@
+{
+  "master": 0.75,
+  "wind": 0.8,
+  "music": 0.32,
+  "structures": 0.8,
+  "piano": false,
+  "sway": false,
+  "exposure": 1.0,
+  "sensitivity": 1.0,
+  "pixels": 2,
+  "scale": 1.0,
+  "dither": 3
+}

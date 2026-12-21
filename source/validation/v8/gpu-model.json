@@ -1,0 +1,22 @@
+[
+  {
+    "storm": 0.0,
+    "position_max_m": 47.99881362915039,
+    "periodic_position_max_m": 0.006569148041307926,
+    "wrap_boundary_disagreements": 1,
+    "position_p99_m": 2.293448596901726e-05,
+    "velocity_p99_mps": 5.505583885678789e-06,
+    "gpu_contacts": 33183,
+    "cpu_contacts": 33181
+  },
+  {
+    "storm": 1.0,
+    "position_max_m": 0.015711583197116852,
+    "periodic_position_max_m": 0.015711583197116852,
+    "wrap_boundary_disagreements": 0,
+    "position_p99_m": 8.244015771197155e-05,
+    "velocity_p99_mps": 3.882896635332145e-05,
+    "gpu_contacts": 14825,
+    "cpu_contacts": 14825
+  }
+]

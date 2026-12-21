@@ -1,0 +1,45 @@
+{
+  "foley_full_peak": [
+    9448,
+    9447
+  ],
+  "foley_quarter_peak": [
+    2271,
+    2271
+  ],
+  "asynchronous_reflection_playback": true,
+  "reflection_tails": {
+    "voices": 16,
+    "busy_tails_preserved": true,
+    "duration_seconds": 2.950000047683716,
+    "actual_mixed_frames": 132096,
+    "finished_naturally": true
+  },
+  "actual_mix_peaks_by_rain": [
+    [
+      5489,
+      5350
+    ],
+    [
+      4521,
+      3963
+    ],
+    [
+      3541,
+      3408
+    ]
+  ],
+  "mute_and_focus_silence": true,
+  "constructive_bound_raw": 1.3595782712116078,
+  "constructive_bound_calibrated": 0.9245132244238934,
+  "output_gain": 0.68,
+  "components": {
+    "foot": 0.6436082319020776,
+    "wind": 0.19527636718750002,
+    "breath": 0.01949615478515625,
+    "music": 0.091173095703125,
+    "architecture": 0.369226081789999,
+    "rain": 0.04079833984375
+  },
+  "subjective_headphone_listening": false
+}

@@ -1,0 +1,95 @@
+{
+  "renderer": "AMD Radeon(TM) 860M Graphics",
+  "display": [
+    1280,
+    720
+  ],
+  "internal_resolution": [
+    426,
+    240
+  ],
+  "seconds": 18.01181579986587,
+  "frames": 892,
+  "median_fps": 60.32,
+  "p95_frame_ms": 23.56,
+  "median_gpu_ms": 4.72,
+  "audio_initialized": true,
+  "footsteps_played": 28,
+  "position": [
+    2.643930435180664,
+    1.5077823400497437,
+    22.560579299926758
+  ],
+  "gust": 0.1559589278390497,
+  "input_events": [
+    {
+      "time": 2.01,
+      "key": "f1"
+    },
+    {
+      "time": 3.02,
+      "key": "f2"
+    },
+    {
+      "time": 4.01,
+      "key": "f2"
+    },
+    {
+      "time": 5.02,
+      "key": "f2"
+    },
+    {
+      "time": 6.01,
+      "key": "p"
+    },
+    {
+      "time": 7.02,
+      "key": "p"
+    },
+    {
+      "time": 8.0,
+      "key": "f11"
+    },
+    {
+      "time": 10.01,
+      "key": "f11"
+    },
+    {
+      "time": 11.0,
+      "key": "m"
+    },
+    {
+      "time": 12.02,
+      "key": "m"
+    },
+    {
+      "time": 13.01,
+      "key": "tab"
+    },
+    {
+      "time": 14.01,
+      "key": "tab"
+    },
+    {
+      "time": 15.01,
+      "key": "f1"
+    }
+  ],
+  "muted": false,
+  "soft_steps": 18,
+  "pixel_size": 3,
+  "particles": 8400,
+  "footprints": 30,
+  "particle_contacts": 778532,
+  "sun_elevation_degrees": 5.709373474121094,
+  "piano_started": 1,
+  "piano_enabled": true,
+  "camera_sway": true,
+  "mouse_captured": false,
+  "help_visible": false,
+  "windowed": true,
+  "gl_framebuffer_size": [
+    1280,
+    720
+  ]
+}

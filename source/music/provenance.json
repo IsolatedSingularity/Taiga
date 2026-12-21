@@ -1,0 +1,13 @@
+{
+  "title": "Prelude No. 23",
+  "artist": "Chris Zabriskie",
+  "album": "Preludes",
+  "license": "CC BY 4.0",
+  "source": "https://audio.chriszabriskie.com/preludes/preludes-23.m4a",
+  "permission": "https://chriszabriskie.com/use/",
+  "source_sha256": "f21c80087d2065a986b8b77ba33420e3c9fa7d1d8624fcad2ff8cbf43ff17b0d",
+  "seconds": 103.68185941043085,
+  "processed_peak": 0.48,
+  "processed_rms": 0.03439425255894011,
+  "changes": "High/low pass filtering, subtle reflected tail, gain adjustment, beginning/end fades, Ogg transcoding."
+}

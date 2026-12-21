@@ -1,0 +1,498 @@
+"""Regression & parity tests for the multi-biome, 6-weather hybrid winter & horror engine."""
+import os
+os.environ['SDL_AUDIODRIVER'] = 'dummy'
+from pathlib import Path
+import math
+import wave
+import numpy as np
+import pygame
+import pytest
+
+from biomes import (
+    BIOME_LABELS,
+    biome_macro_height,
+    walkable_height,
+    is_on_ice,
+    surface_kind,
+    shelter_factor,
+    spawn_view,
+    resolve_outpost_collision,
+    lantern_world_pos,
+    LAKE_LEVEL,
+)
+from weather import WinterWeatherCycle
+from meshes import (
+    build_clipmap_mesh,
+    build_ice_mesh,
+    build_spruce_mesh,
+    build_pine_mesh,
+    build_rock_mesh,
+    build_cairn_mesh,
+    build_outpost_mesh,
+    BiomeScatter,
+)
+from sky_control import FieldUI, GROUND, MUTED, SELECTED
+from preferences import DEFAULTS
+from char_anim import CharacterRig, B_L_FARM, B_R_FARM, B_HIPS, B_SPINE, B_CHEST
+
+ROOT = Path(__file__).resolve().parent.parent
+AMB_DIR = ROOT / 'assets' / 'audio' / 'ambience'
+FOLEY_DIR = ROOT / 'assets' / 'audio' / 'foley'
+HORROR_DIR = ROOT / 'assets' / 'audio' / 'horror'
+VOICES_DIR = ROOT / 'assets' / 'audio' / 'voices'
+TEX_DIR = ROOT / 'assets' / 'textures'
+CHAR_DIR = ROOT / 'assets' / 'chars'
+
+
+def test_six_weather_presets_morph_continuously_and_interrupt_cleanly():
+    c = WinterWeatherCycle(0)
+    assert len(c.labels) == 6
+    assert c.index == 0 and c.progress == 1.0
+    c.select(3)
+    assert c.progress == 0.0
+    c.update(6.0)
+    mid = (c.overcast, c.snowfall, c.whiteout, c.sun_elevation_deg)
+    c.select(5)
+    assert (c.overcast, c.snowfall, c.whiteout, c.sun_elevation_deg) == mid
+    c.update(20.0)
+    assert c.progress == 1.0 and c.index == 5
+    assert c.aurora == pytest.approx(1.0) and c.snowfall == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize('biome_id', range(len(BIOME_LABELS)))
+def test_biome_spawn_is_walkable_and_unobstructed(biome_id):
+    sx, sz, yaw, pitch = spawn_view(biome_id)
+    h = walkable_height(sx, sz, biome_id)
+    assert math.isfinite(h)
+    scatter = BiomeScatter()
+    pos = np.array([sx, h + 1.68, sz], dtype=float)
+    resolved, _, hit_prop = scatter.canopy_and_collide(biome_id, pos)
+    assert not hit_prop, f'Spawn collides with prop in biome {biome_id}'
+    resolved2, hit_wall = resolve_outpost_collision(resolved, biome_id)
+    assert not hit_wall, f'Spawn collides with outpost wall in biome {biome_id}'
+
+
+def test_frozen_lake_surface_and_outpost_shelter_and_collision():
+    assert is_on_ice(0.0, 0.0, 1)
+    assert surface_kind(0.0, 0.0, 1) == 'ice'
+    assert walkable_height(0.0, 0.0, 1) == pytest.approx(LAKE_LEVEL)
+    assert surface_kind(11.0, -210.7, 1) == 'wood'
+    assert walkable_height(11.0, -210.7, 1) > LAKE_LEVEL + 0.35
+    assert surface_kind(0.0, 0.0, 3) == 'wood'
+    assert shelter_factor(0.0, walkable_height(0.0, 0.0, 3) + 1.6, 0.0, 3) > 0.9
+    assert lantern_world_pos(3)[1] > walkable_height(0.0, 0.0, 3)
+    inside_wall = np.array([0.0, 1.7, -3.6], dtype=float)
+    pushed, hit = resolve_outpost_collision(inside_wall, 3)
+    assert hit and abs(pushed[2] - (-3.6)) > 0.4
+    in_hearth = np.array([0.2, 1.7, 3.35], dtype=float)
+    pushed_h, hit_h = resolve_outpost_collision(in_hearth, 3)
+    assert hit_h and math.hypot(pushed_h[0], pushed_h[2] - 3.35) >= 1.30
+
+
+def test_procedural_meshes_are_finite_and_indexed():
+    for builder in (build_clipmap_mesh, build_ice_mesh, build_spruce_mesh, build_pine_mesh, build_rock_mesh, build_cairn_mesh, build_outpost_mesh):
+        v, idx = builder()
+        assert len(v) > 0 and len(idx) > 0 and len(idx) % 3 == 0
+        assert np.isfinite(v).all()
+        assert int(idx.max()) < len(v)
+
+
+def test_cpu_and_gpu_biome_height_agree_across_all_biomes():
+    import moderngl
+    from snow import ROOT as SROOT
+    from world import landscape_data
+    pygame.init()
+    pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION, 3)
+    pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MINOR_VERSION, 3)
+    pygame.display.gl_set_attribute(pygame.GL_CONTEXT_PROFILE_MASK, pygame.GL_CONTEXT_PROFILE_CORE)
+    pygame.display.set_mode((160, 120), pygame.OPENGL | pygame.DOUBLEBUF | pygame.HIDDEN, vsync=0)
+    try:
+        ctx = moderngl.create_context(require=330)
+        land = landscape_data()
+        tex = ctx.texture((1024, 1024), 3, land.tobytes(), dtype='f4')
+        tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
+        vs = '\n'.join([
+            '#version 330',
+            'uniform sampler2D landscape;',
+            (SROOT / 'shaders' / 'biome_terrain.glsl').read_text(encoding='utf-8-sig'),
+            'in vec2 pt; out float out_h;',
+            'void main(){ out_h = biomeMacroHeight(pt, biomeId); gl_Position = vec4(0.); }',
+        ])
+        prog = ctx.program(vertex_shader=vs, varyings=['out_h'])
+        prog['landscape'] = 0
+        tex.use(0)
+        pts = np.random.default_rng(42).uniform(-450, 450, (512, 2)).astype('f4')
+        vbo = ctx.buffer(pts.tobytes())
+        out = ctx.buffer(reserve=len(pts) * 4)
+        vao = ctx.simple_vertex_array(prog, vbo, 'pt')
+        for b in range(len(BIOME_LABELS)):
+            prog['biomeId'] = b
+            vao.transform(out, mode=moderngl.POINTS, vertices=len(pts))
+            gpu_h = np.frombuffer(out.read(), dtype='f4')
+            cpu_h = biome_macro_height(pts[:, 0], pts[:, 1], b)
+            max_err = float(np.max(np.abs(gpu_h - cpu_h)))
+            assert max_err < 0.08, (b, max_err)
+    finally:
+        pygame.quit()
+
+
+@pytest.mark.parametrize('size', [(640, 480), (800, 600), (1280, 800), (1920, 1200)])
+def test_selector_fits_and_operates_all_biomes_and_weathers(size):
+    pygame.font.init()
+    pygame.display.init()
+    ui = FieldUI(ROOT)
+    c = WinterWeatherCycle(0)
+    ui.open = True
+    ui.layout(size, c, DEFAULTS, None, 0)
+    assert len(ui.items) == 4 + 6
+    assert pygame.Rect((0, 0), size).contains(ui.panel)
+    for item in ui.items:
+        pt = (ui.panel.x + item.rect.centerx, ui.panel.y + item.rect.centery)
+        res = ui.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=pt), size, c, DEFAULTS, None, 0)
+        expected = ('biome', item.value) if item.kind == 'biome' else ('state', item.value)
+        assert res == expected
+    surf, rect = ui.draw(size, c, DEFAULTS, None, 'Photograph saved.', 2)
+    assert surf.get_size() == rect.size
+
+
+def test_file_structure_has_no_empty_raw_audio_folders():
+    raw_dir = ROOT / 'raw_audio'
+    assert raw_dir.is_dir()
+    empty_dirs = [d.name for d in raw_dir.iterdir() if d.is_dir() and not any(d.iterdir())]
+    assert not empty_dirs, f'Found empty raw_audio folders: {empty_dirs}'
+    assert not (ROOT / 'Snow-error.log').exists()
+    assert not (ROOT.parent / 'TEMP').exists(), 'TEMP folder should be removed!'
+
+
+def test_ui_contrast_and_organized_full_range_audio_assets():
+    def lum(color):
+        x = np.array(color) / 255.0
+        x = np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
+        return float(x @ np.array([0.2126, 0.7152, 0.0722]))
+
+    for bg in (GROUND, SELECTED):
+        assert (lum(MUTED) + 0.05) / (lum(bg) + 0.05) >= 4.5
+
+    expected_wavs = [
+        AMB_DIR / 'pines_mono.wav', AMB_DIR / 'air_mono.wav', AMB_DIR / 'powder_mono.wav',
+        AMB_DIR / 'gust_sweep.wav', AMB_DIR / 'rain.wav', AMB_DIR / 'rain_roof.wav',
+        AMB_DIR / 'rain_horror.wav', AMB_DIR / 'aurora_mono.wav', AMB_DIR / 'aurora_hollow.wav',
+        AMB_DIR / 'rain_far.wav', AMB_DIR / 'rain_reflect.wav',
+        FOLEY_DIR / 'ice_crack0.wav', FOLEY_DIR / 'squeak00.wav', FOLEY_DIR / 'icestep00.wav',
+        FOLEY_DIR / 'woodstep00.wav', FOLEY_DIR / 'slough0.wav', FOLEY_DIR / 'droplet00.wav',
+        FOLEY_DIR / 'ui_hover.wav', FOLEY_DIR / 'ui_click.wav', FOLEY_DIR / 'ui_toggle.wav',
+        FOLEY_DIR / 'jump_push0.wav', FOLEY_DIR / 'land_snow0.wav', FOLEY_DIR / 'land_ice0.wav',
+        FOLEY_DIR / 'land_wood0.wav', FOLEY_DIR / 'breath_in0.wav', FOLEY_DIR / 'breath_out0.wav',
+        FOLEY_DIR / 'breath_fast_in0.wav', FOLEY_DIR / 'breath_fast_out0.wav',
+        FOLEY_DIR / 'title_boom.wav',
+        HORROR_DIR / 'horror_void.wav', HORROR_DIR / 'horror_radio.wav', HORROR_DIR / 'horror_swell0.wav',
+        HORROR_DIR / 'redtree_space0.wav', HORROR_DIR / 'redtree_space1.wav',
+        HORROR_DIR / 'creature_chatter0.wav', HORROR_DIR / 'creature_growl.wav', HORROR_DIR / 'creature_cosmic.wav',
+        HORROR_DIR / 'creature_mumble0.wav', HORROR_DIR / 'creature_mumble_rev0.wav',
+        HORROR_DIR / 'run_boom.wav', HORROR_DIR / 'run_voice.wav',
+        VOICES_DIR / 'sarah_oh_shit.wav', VOICES_DIR / 'sarah_fuck.wav', VOICES_DIR / 'sarah_what.wav',
+        VOICES_DIR / 'sarah_kidding.wav', VOICES_DIR / 'sarah_what_is_that.wav',
+    ]
+    for wp in expected_wavs:
+        assert wp.exists(), f'Missing audio asset: {wp}'
+        with wave.open(str(wp), 'rb') as f:
+            assert f.getframerate() == 44100 and f.getnchannels() in (1, 2)
+            a = np.frombuffer(f.readframes(f.getnframes()), dtype='<i2').astype(float) / 32768.0
+            assert float(np.max(np.abs(a))) < 0.97
+            assert abs(float(a.mean())) < 0.002
+
+    # Verify high-resolution Deadlock Pocket-style Taiga & Run wordmarks (>= 1400 px wide!)
+    from PIL import Image
+    for tname in ('taiga_title.png', 'run_title.png'):
+        tp = TEX_DIR / tname
+        assert tp.exists()
+        im = Image.open(tp)
+        assert im.mode == 'RGBA'
+        assert im.size[0] >= 1400 and im.size[1] >= 1000, f'{tname} too low-res: {im.size}'
+        alpha = np.asarray(im)[:, :, 3]
+        assert int((alpha > 200).sum()) > 120000
+    assert (TEX_DIR / 'rain_sheet.png').exists()
+    assert len(list(FOLEY_DIR.glob('droplet*.wav'))) == 12
+    assert len(list(FOLEY_DIR.glob('ice_crack*.wav'))) == 4
+    assert len(list(FOLEY_DIR.glob('slough*.wav'))) == 8
+    assert len(list(FOLEY_DIR.glob('breath_fast_in*.wav'))) == 3
+    assert len(list(FOLEY_DIR.glob('breath_fast_out*.wav'))) == 3
+    assert len(list(HORROR_DIR.glob('horror_swell*.wav'))) == 3
+    assert len(list(HORROR_DIR.glob('creature_mumble[0-9].wav'))) == 6
+    assert len(list(HORROR_DIR.glob('creature_mumble_rev[0-9].wav'))) == 6
+
+    # Verify WSOLA fast breathing is ~1.5x faster WITHOUT chipmunk pitch shift!
+    def _centroid(p):
+        with wave.open(str(p), 'rb') as wf:
+            a = np.frombuffer(wf.readframes(wf.getnframes()), dtype='<i2').astype(float).reshape(-1, 2) / 32768.0
+        m = a.mean(axis=1)
+        sp = np.abs(np.fft.rfft(m)) ** 2
+        fq = np.fft.rfftfreq(len(m), 1.0 / 44100.0)
+        msk = (fq >= 120.0) & (fq <= 10000.0)
+        return len(m), float((fq[msk] * sp[msk]).sum() / max(sp[msk].sum(), 1e-18))
+
+    for kind in ('in', 'out'):
+        for k in range(3):
+            n1, c1 = _centroid(FOLEY_DIR / f'breath_{kind}{k}.wav')
+            n2, c2 = _centroid(FOLEY_DIR / f'breath_fast_{kind}{k}.wav')
+            assert 1.35 <= (n1 / n2) <= 1.75
+            assert 0.85 <= (c2 / c1) <= 1.15, f'breath_fast_{kind}{k} shifted pitch like chipmunk: {c2/c1:.3f}'
+
+    # Verify headphone-safe REALLY DEEP 43-54 Hz sub-bass Run boom + full 8.39s woman's warning!
+    with wave.open(str(HORROR_DIR / 'run_boom.wav'), 'rb') as wf:
+        a = np.frombuffer(wf.readframes(wf.getnframes()), dtype='<i2').astype(float).reshape(-1, 2) / 32768.0
+        assert float(np.max(np.abs(a))) <= 0.85
+        m = a.mean(axis=1)
+        sp = np.abs(np.fft.rfft(m)) ** 2
+        fq = np.fft.rfftfreq(len(m), 1.0 / 44100.0)
+        tot = float(sp.sum()) + 1e-18
+        assert float(sp[fq < 26.0].sum()) / tot < 0.01, 'run_boom has unsafe infrasonic <26Hz energy!'
+        assert float(sp[(fq >= 26.0) & (fq < 65.0)].sum()) / tot > 0.75, 'run_boom lacks deep 26-65Hz sub energy!'
+    with wave.open(str(HORROR_DIR / 'run_voice.wav'), 'rb') as wf:
+        assert wf.getnframes() / wf.getframerate() >= 8.0
+
+    # Verify full-length unmodified rain_horror.wav (>= 150s stereo, full 60Hz-12kHz energy!)
+    with wave.open(str(AMB_DIR / 'rain_horror.wav'), 'rb') as wf:
+        assert wf.getnchannels() == 2
+        dur = wf.getnframes() / wf.getframerate()
+        assert dur >= 150.0
+        a = np.frombuffer(wf.readframes(wf.getnframes()), dtype='<i2').astype(float).reshape(-1, 2) / 32768.0
+        mono = a.mean(axis=1)
+        seg = mono[:44100 * 30]
+        sp = np.abs(np.fft.rfft(seg * np.hanning(len(seg)))) ** 2
+        fq = np.fft.rfftfreq(len(seg), 1.0 / 44100.0)
+        sub_e = float(sp[(fq >= 25) & (fq < 120)].sum())
+        mid_e = float(sp[(fq >= 250) & (fq < 2000)].sum())
+        hi_e = float(sp[(fq >= 3000) & (fq < 14000)].sum())
+        assert sub_e > 0.0 and mid_e > 0.0 and hi_e > 0.0
+        assert hi_e / mid_e > 1e-4, 'rain_horror.wav appears low-passed!'
+        assert sub_e / mid_e > 0.10, 'rain_horror.wav appears high-passed!'
+
+    # Verify redtree_space0 & 1 are UN-ENVELOPED (flat steady temporal RMS, no pulsing bump!) & full-range
+    for k in range(2):
+        with wave.open(str(HORROR_DIR / f'redtree_space{k}.wav'), 'rb') as wf:
+            a = np.frombuffer(wf.readframes(wf.getnframes()), dtype='<i2').astype(float).reshape(-1, 2) / 32768.0
+            mono = a.mean(axis=1)
+            step = 44100
+            bins = [float(np.sqrt(np.mean(mono[i:i + step] ** 2))) for i in range(0, len(mono) - step + 1, step)]
+            assert max(bins) / max(min(bins), 1e-6) < 1.80, f'redtree_space{k} still has pulsing envelope!'
+            sp = np.abs(np.fft.rfft(mono))
+            fq = np.fft.rfftfreq(len(mono), 1.0 / 44100.0)
+            hi = float(np.mean(sp[(fq >= 3000) & (fq <= 12000)]))
+            lo = float(np.mean(sp[(fq >= 100) & (fq <= 1000)]))
+            assert hi > lo * 0.03, f'redtree_space{k} looks muffled!'
+
+    # Verify backward mumble is genuinely distinct from forward mumble (time-reversed!)
+    with wave.open(str(HORROR_DIR / 'creature_mumble0.wav'), 'rb') as wf1, wave.open(str(HORROR_DIR / 'creature_mumble_rev0.wav'), 'rb') as wf2:
+        a1 = np.frombuffer(wf1.readframes(wf1.getnframes()), dtype='<i2').astype(float)
+        a2 = np.frombuffer(wf2.readframes(wf2.getnframes()), dtype='<i2').astype(float)
+        assert len(a1) == len(a2)
+        # Reversing a2 should correlate strongly (>0.95) with a1!
+        corr = float(np.corrcoef(a1, a2[::-1])[0, 1])
+        assert corr > 0.95
+
+
+def test_15_bone_character_rigs_have_zero_arm_torso_intersection():
+    for cname, arch in (
+        ('player_goth', 'player'),
+        ('roam_killer1', 'killer'),
+        ('roam_killer2', 'killer'),
+        ('roam_killer3', 'killer'),
+        ('roam_killer4', 'killer'),
+        ('roam_monster', 'monster'),
+        ('roam_monster2', 'monster'),
+        ('roam_monster3', 'monster'),
+    ):
+        npz_p = CHAR_DIR / f'{cname}.npz'
+        assert npz_p.exists() and (CHAR_DIR / f'{cname}.png').exists()
+        z = np.load(npz_p)
+        v = z['verts']
+        assert v.shape[1] == 16
+        assert z['joints'].shape == (15, 3)
+        rig = CharacterRig(z['joints'], z['parents'], float(z['rest_arm_rad']), float(z['torso_half_w']), float(z['height']))
+        pos = v[:, :3]
+        bi = np.round(v[:, 8:12]).astype(int)
+        bw = v[:, 12:16]
+        is_l_fore = np.array([bw[i, (bi[i] == B_L_FARM)].sum() > 0.6 for i in range(len(v))])
+        is_r_fore = np.array([bw[i, (bi[i] == B_R_FARM)].sum() > 0.6 for i in range(len(v))])
+        is_torso = np.array([bw[i, np.isin(bi[i], [B_HIPS, B_SPINE, B_CHEST])].sum() > 0.7 for i in range(len(v))])
+        assert is_l_fore.any() and is_r_fore.any() and is_torso.any()
+        for phase in np.linspace(0.0, math.tau, 8, endpoint=False):
+            for amp, spr in ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0)):
+                M = rig.compute_skin_matrices(phase, amp, 1.0, archetype=arch, sprint=spr)
+                skinned = np.zeros_like(pos)
+                for i in range(len(v)):
+                    S = sum(bw[i, k] * M[bi[i, k]] for k in range(4))
+                    skinned[i] = (S[:3, :3] @ pos[i]) + S[:3, 3]
+                tp = skinned[is_torso]
+                lf = skinned[is_l_fore]
+                rf = skinned[is_r_fore]
+                y_lo = min(lf[:, 1].min(), rf[:, 1].min()) - 0.02
+                y_hi = max(lf[:, 1].max(), rf[:, 1].max()) + 0.02
+                tp_band = tp[(tp[:, 1] >= y_lo) & (tp[:, 1] <= y_hi)]
+                tx_min, tx_max = float(tp_band[:, 0].min()), float(tp_band[:, 0].max())
+                tz_min, tz_max = float(tp_band[:, 2].min()), float(tp_band[:, 2].max())
+                ov_l = int(((lf[:, 0] > tx_min + 0.005) & (lf[:, 2] > tz_min) & (lf[:, 2] < tz_max)).sum())
+                ov_r = int(((rf[:, 0] < tx_max - 0.005) & (rf[:, 2] > tz_min) & (rf[:, 2] < tz_max)).sum())
+                assert ov_l + ov_r == 0, f'{cname} arm intersects torso ({ov_l+ov_r} verts)!'
+        if cname == 'player_goth':
+            # Intact shoulders/collar safely below eye camera at 1.68 m!
+            assert 1.38 < float(pos[:, 1].max()) < 1.54
+
+    # Verify the unique 15-bone towering Scissor creature rig & animated shearing blades!
+    sc_p = CHAR_DIR / 'roam_scissors.npz'
+    assert sc_p.exists() and (CHAR_DIR / 'roam_scissors.png').exists()
+    zs = np.load(sc_p)
+    assert str(zs['rig_kind']) == 'scissors'
+    assert zs['joints'].shape == (15, 3)
+    assert all(int(zs['parents'][i]) < i for i in range(15))
+    srig = CharacterRig(
+        zs['joints'], zs['parents'], float(zs['rest_arm_rad']), float(zs['torso_half_w']), float(zs['height']),
+        rig_kind='scissors', shear_axis=zs['shear_axis'],
+    )
+    m_open = srig.compute_skin_matrices(0.5, 1.0, 0.60, archetype='scissors')
+    m_shut = srig.compute_skin_matrices(2.1, 1.0, 0.85, archetype='scissors')
+    assert np.isfinite(m_open).all() and np.isfinite(m_shut).all()
+    # Moving scissor blade (bone 10) must genuinely articulate between open and snapped-shut frames!
+    assert float(np.linalg.norm(m_open[10] - m_shut[10])) > 0.15
+
+
+def test_unease_dark_mode_run_card_and_roamer_convergence():
+    from biomes import red_tree_world_pos
+    from meshes import (
+        build_fallen_log_mesh, build_birch_snag_mesh, build_spire_rock_mesh,
+        build_dock_mesh, build_rowboat_mesh, build_red_tree_mesh,
+        build_figure_mesh, build_monolith_mesh,
+    )
+    from unease import UneaseDirector
+    from roamers import RoamerDirector
+
+    for fn in (
+        build_fallen_log_mesh, build_birch_snag_mesh, build_spire_rock_mesh,
+        build_dock_mesh, build_rowboat_mesh, build_red_tree_mesh,
+        build_figure_mesh, build_monolith_mesh,
+    ):
+        v, idx = fn()
+        assert len(v) > 8 and len(idx) > 8 and np.isfinite(v).all()
+
+    sc = BiomeScatter()
+    for b in range(len(BIOME_LABELS)):
+        assert 'post' not in sc.data[b] and 'cairn' not in sc.data[b]
+        assert len(sc.data[b]['red_tree']) == 1
+
+    # 1. DAYTIME Red Tree stare: locks darkness ON, triggers creature events, NEVER fires night-only 'Run' card!
+    u_day = UneaseDirector(seed=42)
+    pos = np.array([0.0, 1.7, -18.0])
+    rt = red_tree_world_pos(0)
+    look_rt = np.array([float(rt[0]), float(rt[1]) + 5.2, float(rt[2])]) - pos
+    look_rt /= np.linalg.norm(look_rt)
+    c_day = WinterWeatherCycle(0)
+    day_run_cards = 0
+    got_creature = False
+    for _ in range(85):
+        ev = u_day.update(0.1, pos, look_rt, 0.0, 0, c_day, daylight=1.0)
+        if ev['run_card']:
+            day_run_cards += 1
+        if ev['creature'] is not None:
+            got_creature = True
+    assert u_day.red_tree_active and u_day.red_tree_dark > 0.90 and got_creature
+    assert day_run_cards == 0, 'Run card must NOT trigger during daytime!'
+
+    # 2. POLAR NIGHT Red Tree stare: fires night-only 'Run' card exactly once!
+    u_night = UneaseDirector(seed=42)
+    c_night = WinterWeatherCycle(5)  # Polar night (aurora=1.0, daylight=0.0)
+    night_run_cards = 0
+    for _ in range(85):
+        ev = u_night.update(0.1, pos, look_rt, 0.0, 0, c_night, daylight=0.0)
+        if ev['run_card']:
+            night_run_cards += 1
+    assert u_night.red_tree_active and night_run_cards == 1
+
+    # 3. Verify 8 dwellers/biome (including 1 unique Scissor creature), ZERO Dark Mode teleporting,
+    #    and ALL 8 genuinely walk across the map from their real positions into the staring ring!
+    rd = RoamerDirector()
+    for b in range(len(BIOME_LABELS)):
+        rd.reset_biome(b, scatter=sc)
+        assert len(rd.roamers) == 8
+        assert sum(1 for r in rd.roamers if r.archetype == 'scissors') == 1
+    rd.reset_biome(0, scatter=sc)
+    gfn = lambda x, z: walkable_height(x, z, 0)
+    before_pos = [r.pos.copy() for r in rd.roamers]
+    rd.update(0.1, pos, 0, gfn, scatter=sc, dark_mode=True, player_yaw=0.0)
+    for r, bp in zip(rd.roamers, before_pos):
+        step_jump = math.hypot(float(r.pos[0] - bp[0]), float(r.pos[2] - bp[2]))
+        assert step_jump < 1.0, f'Dark Mode teleported {r.model_key} by {step_jump:.1f}m!'
+    # Sustained map-wide convergence: all 8 dwellers walk from up to 110m away into the close staring ring
+    for _ in range(520):  # 52s of sustained convergence
+        rd.update(0.1, pos, 0, gfn, scatter=sc, dark_mode=True, player_yaw=0.0)
+    dists = [math.hypot(float(r.pos[0] - pos[0]), float(r.pos[2] - pos[2])) for r in rd.roamers]
+    assert all(2.2 <= d <= 6.2 for d in dists), f'Dark-mode roamers did not converge to staring ring: {dists}'
+    assert all(r.staring > 0.75 and r.walk_amp < 0.30 for r in rd.roamers)
+
+
+def test_ctrl_minimizes_panel_to_compact_corner_pill():
+    pygame.font.init()
+    pygame.display.init()
+    ui = FieldUI(ROOT)
+    c = WinterWeatherCycle(0)
+    assert not ui.collapsed
+    ui.toggle_minimize()
+    assert ui.collapsed and not ui.open
+    surf, rect = ui.draw((640, 480), c, DEFAULTS, None, '', 1)
+    assert rect.height < 48 and pygame.Rect((0, 0), (640, 480)).contains(rect)
+    assert surf.get_size() == rect.size
+    ui.toggle_minimize()
+    assert not ui.collapsed and not ui.open
+
+
+def test_openal_soft_spatial_initializes_and_plays_redtree_and_rain_horror():
+    from soundscape import WinterSoundscape
+    ss = WinterSoundscape(ROOT, silent=False)
+    assert ss.al.enabled and not ss.al.hrtf_active if hasattr(ss.al, 'hrtf_active') else ss.al.enabled
+    assert len(ss.al_redtree) == 2
+    assert ss.al_rain_horror is not None
+    assert len(ss.al_creature_mumble) == 6
+    assert len(ss.al_creature_mumble_rev) == 6
+    assert len(ss.al_roamer_srcs) == 8
+    assert len(ss.al_breath_in) == 3 and len(ss.al_breath_out) == 3
+    assert len(ss.al_breath_fast_in) == 3 and len(ss.al_breath_fast_out) == 3
+    assert ss.al_run_boom_src is not None and ss.al_run_voice_src is not None
+    assert len(ss.al_sarah_bufs) == 5
+    basis = np.eye(3, dtype='f4')
+    # Verify exactly ONE redtree space track plays when red_tree_dark > 0
+    ss.update(
+        0.05, 5.0, np.array([0.0, 1.7, 0.0]), basis, (0.0, 0.0), 0.0, 0, 0.2, (1.0, 0.0),
+        1.0, 0.0, 0.0, 0.75, 0.8, 0.3, 0.8, True, False,
+        red_tree_dark=0.95, red_tree_track=1, red_tree_near=1.0,
+    )
+    assert ss.redtree_active_idx == 1
+    assert ss.al_redtree[1].is_playing() and not ss.al_redtree[0].is_playing()
+    assert ss.al_rain_horror.is_playing()
+    ss.close()
+
+
+def test_foley_slicer_detects_distinct_transients():
+    from import_foley import slice_footsteps, SR
+    sig = np.random.default_rng(1).normal(0, 0.002, SR * 3)
+    for t0 in (0.3, 1.0, 1.7, 2.4):
+        s0 = int(t0 * SR)
+        ln = int(0.18 * SR)
+        tt = np.arange(ln) / SR
+        sig[s0:s0 + ln] += np.random.default_rng(int(t0 * 100)).normal(0, 0.4, ln) * np.exp(-tt / 0.045)
+    slices = slice_footsteps(sig, max_slices=8)
+    assert len(slices) == 4
+
+
+def test_walk_assist_and_winter_air():
+    from interaction import WalkAssist
+    from winter_air import WinterAir
+    w = WalkAssist()
+    w.toggle()
+    w.check(0.1, 1.5)
+    assert w.active
+    w.check(0.1, 1.5, blocked=True)
+    assert not w.active
+    for gust in (0.0, 0.5, 1.0):
+        for storm in (0.0, 1.0):
+            air = WinterAir.sample(40.0, gust, storm, 1440.0)
+            assert all(0.0 <= v <= 1.0 for v in (air.crystals, air.fog, air.drift))

@@ -1,0 +1,22 @@
+Snow atmosphere revision
+
+Runtime source is in snow.py and the five GLSL files. Assets are already built.
+Use Python 3.12 and requirements-build.txt in an isolated environment.
+Run build.ps1 from this directory to create dist/Snow.exe.
+
+Asset regeneration, if wanted:
+  python build_assets.py
+  python build_atmosphere.py
+  python build_music.py
+
+build_music.py also needs ffmpeg on PATH and uses the included licensed original
+music/Prelude-No-23.m4a. The game itself does not need ffmpeg or Python installed.
+
+Checks:
+  python -m pytest test_snow.py
+  python audio_qa.py
+  python atmosphere_qa.py
+
+The visual check requires OpenGL and ffmpeg. It creates a short preview plus
+visibility measurements in ../atmosphere-qa, outside the runtime assets.
+The mixer check briefly plays audio on the current device.

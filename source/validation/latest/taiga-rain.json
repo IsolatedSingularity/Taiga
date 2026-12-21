@@ -1,0 +1,44 @@
+{
+  "median_frame_work_ms": 6.631100004597101,
+  "median_frame_sleep_ms": 10.035566662069565,
+  "renderer": "AMD Radeon(TM) 860M Graphics",
+  "display": [
+    1280,
+    800
+  ],
+  "internal_resolution": [
+    640,
+    400
+  ],
+  "seconds": 6.014175300006173,
+  "frames": 163,
+  "median_fps": 61.83,
+  "p95_frame_ms": 16.9,
+  "median_gpu_ms": 5.61,
+  "visible_instances": 808,
+  "audio_initialized": true,
+  "hrtf_enabled": false,
+  "footsteps_played": 6,
+  "position": [
+    1.1790660619735718,
+    0.13803179562091827,
+    -13.26500129699707
+  ],
+  "gust": 0.3943836067428245,
+  "biome": "Boreal Taiga",
+  "sky_state": "Cold rain",
+  "pixel_size": 2,
+  "particles": 18000,
+  "footprints": 6,
+  "ice_events": 0,
+  "forest_events": 0,
+  "mumbles_played": 0,
+  "mumbles_rev_played": 0,
+  "redtree_track_active": -1,
+  "run_card_shown": false,
+  "roamer_nearest_dist": 43.05,
+  "ui_collapsed": true,
+  "input_events": [],
+  "ui_actions": [],
+  "photographs": []
+}

@@ -1,0 +1,52 @@
+SNOW / TAIGA — Multi-Setting Winter & Psychological Horror Experience
+
+Launch Snow.exe or Start Snow.bat. Runs locally, with no account or connection.
+
+WINTER SETTINGS (BIOMES)
+  F5  Boreal Taiga     Snow-laden spruce & pine woods, glades, distant peaks.
+  F6  Frozen Lake      Black glacial ice with internal depth cracks & thermal fractures.
+  F7  Alpine Ridge     High wind-scoured mountain pass, erratics & crags.
+  F8  Timber Outpost   Walkable sheltered cabin with warm amber lantern glow.
+  G                    Cycle winter settings.
+
+WINTER WEATHER CONDITIONS (18-second continuous morphs)
+  1   Low sun          Crisp sub-zero powder, 22-deg solar halo, sundogs & squeaky snow.
+  2   Blue hour        Cobalt polar twilight, Belt of Venus rose arch, valley ice-fog.
+  3   Quiet snow       Hushed calm overcast sky with slow drifting dendritic flakes.
+  4   Whiteout         Daytime blinding blizzard, wind-driven snow curtains & drift.
+  5   Cold rain        Grey winter thaw, wind-slanted rain, wet sheen & dark forest rain ambience.
+  6   Polar night      Starry sky, bright moonlight shadows, 22-deg lunar halo & aurora.
+  T                    Cycle weather conditions.
+
+CONTROLS
+  Tab / Esc            Free mouse to click selector / return to walking
+  Ctrl                 Minimize left UI to a compact corner pill / expand
+  Click landscape      Return to walking
+  WASD                 Walk
+  Space                Jump
+  Mouse / Arrows       Look (unlimited 360-deg relative mouse mode)
+  Shift / C            Run / slower pace
+  Q                    Keep walking / stop
+  M / P                Mute all audio / toggle optional distant piano
+  B                    Camera sway on/off
+  F2                   Integer retro pixel grid: 2x2 (default) / 1x1 / 3x3
+  F4                   Ordered Bayer dithering (constant)
+  F11                  Window / fullscreen
+  F12                  Save UI-free photograph in Screenshots beside Snow.exe
+  Alt+F4               Exit
+
+PROJECT STRUCTURE (source/)
+  source/*.py              Core runtime engine (snow, char_anim, roamers, unease, soundscape, ...)
+  source/shaders/          All GLSL vertex/fragment/include shaders
+  source/assets/audio/     Organized runtime audio: ambience/, foley/, horror/, music/, voices/
+  source/assets/chars/     15-bone GPU-skinned characters (player_goth + 8 roamers incl. Scissor creature)
+  source/assets/textures/  Baked textures, high-res Pocket-style wordmarks (Taiga / Run), and atmosphere LUTs
+  source/assets/fonts/     Instrument Sans UI font
+  source/raw_audio/        Source CC0 field recordings & voices (breath/, creatures/, rain/, voices/)
+  source/tools/            Offline asset & audio processing pipelines (process_audio.py, import_psx_chars.py, ...)
+  source/tests/            Pytest regression suite and package verification
+
+ARCHIVED MONUMENTAL ARCHITECTURE
+  The v8 brutalist concrete complex, shaders, concrete maps and structural audio
+  are preserved intact in Archive/monuments-v8/ and Previous/Snow-v8.exe so they
+  can be revisited or restored anytime.

@@ -1,0 +1,27 @@
+Rococo atmosphere study for Snow
+Reference: rococo by colter, https://culture.itch.io/rococo
+Official free Windows download: Rococo_WIN_Build02.zip (upload 2661319)
+
+The native game was launched after explicit approval and its playable scene
+was visually inspected. Its serialized Unity assets were also inspected
+without executing scripts. No extracted assets or code are used by Snow.
+
+Observed visual cues: coarse edges retained against luminous gradients;
+small-scale texture across colour ramps; pale bright foregrounds against
+deeper coloured distance; broad halo-like glows and layered atmosphere.
+Snow retains its own low winter sun and blue/peach palette.
+
+Serialized effect names confirm separate PostEffect/Dithering,
+PostEffect/Pixelation and PostEffect/Fog passes. Gradient skies and additive
+star/glow/billboard materials are also present. The native view, rather than
+shader names alone, informed the balance of crispness and soft light.
+
+Audio inventory separates exterior/interior ambience, looping wind, motion
+effects and music. Twenty-one AudioSource components use different volumes,
+loop flags and distance ranges. This supports a layered approach to sound;
+the exact active runtime mix was not reconstructed or claimed as auditioned.
+
+Applied in Snow: an ordered dither pass on a deliberate pixel grid; visible
+world-space snow billboards; wind-driven ground sheets; broad cloud masses;
+crust/powder footfall blending; a separate, freely licensed distant piano layer.
+Models, bouncing mechanics and Rococo's original music are not incorporated.

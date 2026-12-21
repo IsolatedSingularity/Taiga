@@ -1,0 +1,92 @@
+pygame 2.6.1 (SDL 2.28.4, Python 3.12.10)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+238 INFO: PyInstaller: 6.21.0, contrib hooks: 2026.6
+238 INFO: Python: 3.12.10
+274 INFO: Platform: Windows-11-10.0.26300-SP0
+274 INFO: Python environment: C:\Users\hunkb\Documents\Codex\2026-10-26\there-s-a-folder-on-my-3\work\venv
+274 INFO: wrote C:\Users\hunkb\Downloads\Taiga\source\Snow.spec
+278 INFO: Removing temporary files and cleaning cache in C:\Users\hunkb\Downloads\Taiga\work\build-v8\cache\pyinstaller
+299 INFO: Module search paths (PYTHONPATH):
+['C:\\Users\\hunkb\\Downloads\\Taiga\\source',
+ 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\python312.zip',
+ 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\DLLs',
+ 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib',
+ 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312',
+ 'C:\\Users\\hunkb\\Documents\\Codex\\2026-10-26\\there-s-a-folder-on-my-3\\work\\venv',
+ 'C:\\Users\\hunkb\\Documents\\Codex\\2026-10-26\\there-s-a-folder-on-my-3\\work\\venv\\Lib\\site-packages',
+ 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages',
+ 'C:\\Users\\hunkb\\Downloads\\Taiga\\source']
+pygame 2.6.1 (SDL 2.28.4, Python 3.12.10)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+942 INFO: Appending 'datas' from .spec
+944 INFO: checking Analysis
+944 INFO: Building Analysis because Analysis-00.toc is non existent
+944 INFO: Looking for Python shared library...
+944 INFO: Using Python shared library: C:\Users\hunkb\AppData\Local\Programs\Python\Python312\python312.dll
+944 INFO: Running Analysis Analysis-00.toc
+944 INFO: Target bytecode optimization level: 0
+944 INFO: Initializing module dependency graph...
+947 INFO: Initializing module graph hook caches...
+958 INFO: Analyzing modules for base_library.zip ...
+2408 INFO: Processing standard module hook 'hook-heapq.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+2462 INFO: Processing standard module hook 'hook-encodings.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+4621 INFO: Processing standard module hook 'hook-math.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+4917 INFO: Processing standard module hook 'hook-pickle.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+6722 INFO: Caching module dependency graph...
+6789 INFO: Analyzing C:\Users\hunkb\Downloads\Taiga\source\snow.py
+6903 INFO: Processing standard module hook 'hook-_ctypes.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+6939 INFO: Processing standard module hook 'hook-numpy.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+7448 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+7453 INFO: SetuptoolsInfo: initializing cached setuptools info...
+9329 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+9523 INFO: Processing standard module hook 'hook-xml.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+10456 INFO: Processing standard module hook 'hook-difflib.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+10941 INFO: Processing standard module hook 'hook-sysconfig.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+11038 INFO: Processing standard module hook 'hook-platform.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+11481 INFO: Processing standard module hook 'hook-webbrowser.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+11553 INFO: Processing standard module hook 'hook-psutil.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+13018 INFO: Processing standard module hook 'hook-charset_normalizer.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+13356 INFO: Processing standard module hook 'hook-pygame.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\pygame\\__pyinstaller'
+14203 INFO: Processing standard module hook 'hook-PIL.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+14330 INFO: Processing standard module hook 'hook-PIL.Image.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+14964 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+15166 INFO: Processing standard module hook 'hook-PIL.ImageFilter.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+15408 INFO: Processing module hooks (post-graph stage)...
+15703 INFO: Processing standard module hook 'hook-PIL.SpiderImagePlugin.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks'
+15829 INFO: Performing binary vs. data reclassification (141 entries)
+15865 INFO: Looking for ctypes DLLs
+15922 INFO: Analyzing run-time hooks ...
+15927 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+15931 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+15934 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+15949 INFO: Creating base_library.zip...
+15976 INFO: Looking for dynamic libraries
+pygame 2.6.1 (SDL 2.28.4, Python 3.12.10)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+16722 INFO: Extra DLL search directories (AddDllDirectory): ['C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\numpy.libs', 'C:\\Users\\hunkb\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\site-packages\\pygame']
+16722 INFO: Extra DLL search directories (PATH): []
+17930 INFO: Warnings written to C:\Users\hunkb\Downloads\Taiga\work\build-v8\build\Snow\warn-Snow.txt
+17980 INFO: Graph cross-reference written to C:\Users\hunkb\Downloads\Taiga\work\build-v8\build\Snow\xref-Snow.html
+18021 INFO: checking PYZ
+18021 INFO: Building PYZ because PYZ-00.toc is non existent
+18021 INFO: Building PYZ (ZlibArchive) C:\Users\hunkb\Downloads\Taiga\work\build-v8\build\Snow\PYZ-00.pyz
+18742 INFO: Building PYZ (ZlibArchive) C:\Users\hunkb\Downloads\Taiga\work\build-v8\build\Snow\PYZ-00.pyz completed successfully.
+18763 INFO: checking PKG
+18763 INFO: Building PKG because PKG-00.toc is non existent
+18763 INFO: Building PKG (CArchive) Snow.pkg
+44069 INFO: Building PKG (CArchive) Snow.pkg completed successfully.
+44077 INFO: Bootloader C:\Users\hunkb\AppData\Local\Programs\Python\Python312\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel\runw.exe
+44078 INFO: checking EXE
+44078 INFO: Building EXE because EXE-00.toc is non existent
+44078 INFO: Building EXE from EXE-00.toc
+44103 INFO: Copying bootloader EXE to C:\Users\hunkb\Downloads\Taiga\work\build-v8\dist\Snow.exe
+44179 INFO: Copying icon to EXE
+44258 INFO: Copying 0 resources to EXE
+44259 INFO: Embedding manifest in EXE
+44337 INFO: Appending PKG archive to EXE
+44516 INFO: Fixing EXE headers
+45750 INFO: Building EXE from EXE-00.toc completed successfully.
+45757 INFO: Build complete! The results are available in: C:\Users\hunkb\Downloads\Taiga\work\build-v8\dist
+pygame 2.6.1 (SDL 2.28.4, Python 3.12.10)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+Built C:\Users\hunkb\Downloads\Taiga\work\build-v8\dist\Snow.exe. Smoke-test this build before copying it over the root Snow.exe.

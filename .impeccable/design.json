@@ -1,0 +1,283 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-03T00:51:44Z",
+  "title": "Design System: Snow",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Charcoal Ground",
+        "tonalRamp": [
+          "oklch(15.00% 0.00320 196.87)",
+          "oklch(26.43% 0.00320 196.87)",
+          "oklch(37.86% 0.00320 196.87)",
+          "oklch(49.29% 0.00320 196.87)",
+          "oklch(60.71% 0.00320 196.87)",
+          "oklch(72.14% 0.00320 196.87)",
+          "oklch(83.57% 0.00320 196.87)",
+          "oklch(95.00% 0.00320 196.87)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Raised Charcoal",
+        "tonalRamp": [
+          "oklch(15.00% 0.00447 196.86)",
+          "oklch(26.43% 0.00447 196.86)",
+          "oklch(37.86% 0.00447 196.86)",
+          "oklch(49.29% 0.00447 196.86)",
+          "oklch(60.71% 0.00447 196.86)",
+          "oklch(72.14% 0.00447 196.86)",
+          "oklch(83.57% 0.00447 196.86)",
+          "oklch(95.00% 0.00447 196.86)"
+        ]
+      },
+      "selected": {
+        "role": "neutral",
+        "displayName": "Selected Slate",
+        "tonalRamp": [
+          "oklch(15.00% 0.00550 196.89)",
+          "oklch(26.43% 0.00550 196.89)",
+          "oklch(37.86% 0.00550 196.89)",
+          "oklch(49.29% 0.00550 196.89)",
+          "oklch(60.71% 0.00550 196.89)",
+          "oklch(72.14% 0.00550 196.89)",
+          "oklch(83.57% 0.00550 196.89)",
+          "oklch(95.00% 0.00550 196.89)"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Frost Ink",
+        "tonalRamp": [
+          "oklch(15.00% 0.00214 197.12)",
+          "oklch(26.43% 0.00214 197.12)",
+          "oklch(37.86% 0.00214 197.12)",
+          "oklch(49.29% 0.00214 197.12)",
+          "oklch(60.71% 0.00214 197.12)",
+          "oklch(72.14% 0.00214 197.12)",
+          "oklch(83.57% 0.00214 197.12)",
+          "oklch(95.00% 0.00214 197.12)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Quiet Frost",
+        "tonalRamp": [
+          "oklch(15.00% 0.00673 197.02)",
+          "oklch(26.43% 0.00673 197.02)",
+          "oklch(37.86% 0.00673 197.02)",
+          "oklch(49.29% 0.00673 197.02)",
+          "oklch(60.71% 0.00673 197.02)",
+          "oklch(72.14% 0.00673 197.02)",
+          "oklch(83.57% 0.00673 197.02)",
+          "oklch(95.00% 0.00673 197.02)"
+        ]
+      },
+      "track": {
+        "role": "neutral",
+        "displayName": "Graphite Track",
+        "tonalRamp": [
+          "oklch(15.00% 0.00753 196.91)",
+          "oklch(26.43% 0.00753 196.91)",
+          "oklch(37.86% 0.00753 196.91)",
+          "oklch(49.29% 0.00753 196.91)",
+          "oklch(60.71% 0.00753 196.91)",
+          "oklch(72.14% 0.00753 196.91)",
+          "oklch(83.57% 0.00753 196.91)",
+          "oklch(95.00% 0.00753 196.91)"
+        ]
+      },
+      "notice-ink": {
+        "role": "primary",
+        "displayName": "Notice Ink",
+        "tonalRamp": [
+          "oklch(15.00% 0.00688 247.90)",
+          "oklch(26.43% 0.00688 247.90)",
+          "oklch(37.86% 0.00688 247.90)",
+          "oklch(49.29% 0.00688 247.90)",
+          "oklch(60.71% 0.00688 247.90)",
+          "oklch(72.14% 0.00688 247.90)",
+          "oklch(83.57% 0.00688 247.90)",
+          "oklch(95.00% 0.00688 247.90)"
+        ]
+      },
+      "notice-shadow": {
+        "role": "neutral",
+        "displayName": "Notice Shadow",
+        "tonalRamp": [
+          "oklch(15.00% 0.03197 250.91)",
+          "oklch(26.43% 0.03197 250.91)",
+          "oklch(37.86% 0.03197 250.91)",
+          "oklch(49.29% 0.03197 250.91)",
+          "oklch(60.71% 0.03197 250.91)",
+          "oklch(72.14% 0.03197 250.91)",
+          "oklch(83.57% 0.03197 250.91)",
+          "oklch(95.00% 0.03197 250.91)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Title",
+        "purpose": "Native panel heading. Bundled Instrument Sans at pygame size 30; no explicit weight override."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Native tab labels, control names, weather names and action text at pygame size 18."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Native explanatory notes, values, status and key bindings at pygame size 14."
+      }
+    },
+    "shadows": [
+      {
+        "name": "transient-notice-offset",
+        "value": "1px 1px 0 #192634",
+        "purpose": "Description of the separately rendered native text offset for transient scene notices only; no panel shadow."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-state-response",
+        "value": "immediate",
+        "purpose": "Native hover, selection, focus and page-state rendering has no tween."
+      },
+      {
+        "name": "weather-progress",
+        "value": "cycle.progress",
+        "purpose": "The collapsed handle renders the existing weather transition fraction as a one-pixel bottom line. This is a source-state reference, not a new duration token."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "minimum-window-width",
+        "value": "640px"
+      },
+      {
+        "name": "minimum-window-height",
+        "value": "480px"
+      },
+      {
+        "name": "horizontal-margin-threshold",
+        "value": "800px"
+      },
+      {
+        "name": "vertical-margin-threshold",
+        "value": "800px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Field panel",
+      "kind": "card",
+      "refersTo": "field-panel",
+      "description": "Native opaque RGB overlay. Width min(416, window width - 32); height min(620, window height - 32). Fixed heading/tabs/footer; clipped content ends 10px above footer text.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Field handle",
+      "kind": "custom",
+      "refersTo": "field-handle",
+      "description": "Native bottom-left current-condition handle with monochrome weather drawing, Tab / Esc hint and one-pixel transition-progress line.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Weather row",
+      "kind": "button",
+      "refersTo": "weather-row",
+      "description": "Native 60px target on a 64px stride. Icon, name and note; surface fill on hover, selected fill plus 3px-radius dot on selection, independent one-pixel inset keyboard focus.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Selected weather row",
+      "kind": "button",
+      "refersTo": "weather-row-selected",
+      "description": "Native selected state uses brightness and a dot. Focus adds a separate inset ink outline; it does not replace selection.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Field navigation",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Native Weather/Sound/View/Keys tabs; active sibling token tab-active, ink underline, left/right switching when a tab has focus.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Value slider",
+      "kind": "input",
+      "refersTo": "slider",
+      "description": "Native label/value row, two-pixel track, five-pixel-radius thumb and optional note. Pointer drag and keyboard left/right adjust the value.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Text toggle",
+      "kind": "button",
+      "refersTo": "toggle",
+      "description": "Native control with an explicit On/Off value; optional note. Surface hover fill and independent keyboard outline.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Return to snow",
+      "kind": "button",
+      "refersTo": "button-return",
+      "description": "Native fixed primary action, centered inverted text. Closes controls and captures the pointer for walking; focus is a one-pixel inset ink outline.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Leave",
+      "kind": "button",
+      "refersTo": "button-leave",
+      "description": "Native fixed quiet exit action. Text on the panel ground with surface hover fill and a one-pixel inset keyboard outline.",
+      "html": "",
+      "css": ""
+    }
+  ],
+  "narrative": {
+    "northStar": "The Polar Field Index",
+    "overview": "Snow uses the polar field index already committed in the surface brief: charcoal, frost-white text, restrained weather drawings and a landscape that remains visible around the controls. The interface is a quiet instrument for changing conditions and returning to the walk.\n\nThe system is native Windows SDL2/OpenGL. Pygame draws the controls into an opaque RGB overlay, with the bundled Instrument Sans font. The chosen true-black-flat direction is expressed through tonal hierarchy and brightness-based states; it does not imply literal black tokens, a web dashboard, or translucent glass.",
+    "keyCharacteristics": [
+      "Opaque controls remain readable against every weather state.",
+      "Three type sizes and a single retained font provide the hierarchy.",
+      "Selection, focus and hover are distinct monochrome states.",
+      "One shared layout supplies rendering, pointer hit areas and keyboard focus."
+    ],
+    "rules": [
+      {
+        "name": "Brightness State",
+        "body": "Use tonal fills, a selection dot, an underline or a focus outline to communicate state. Keep the control palette monochrome.",
+        "section": "colors"
+      },
+      {
+        "name": "Readable Ground",
+        "body": "Keep interactive text on the opaque control ground; do not make its contrast depend on the snow or sky.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the world visible around the controls and retain the compact handle when the panel is closed.",
+      "Do use the bundled Instrument Sans file and retain its SIL Open Font License.",
+      "Do preserve the shared draw, hit-test and focus geometry when adding a control.",
+      "Do reserve the content clip, footer gap and fixed actions before laying out scrollable rows.",
+      "Do verify every tab at 640 x 480 as well as the larger captured sizes, including keyboard access to the final Keys entry.",
+      "Do retain descriptive labels, numeric values and visible keyboard focus."
+    ],
+    "donts": [
+      "Don't add glass, neon, decorative dashboard chrome or chromatic selection accents.",
+      "Don't reduce text sizes to fit more content; keep the clipped, scrollable content region.",
+      "Don't replace explicit weather choices with an indirect or purely pictorial selector.",
+      "Don't treat browser previews, contrast tests or keyboard support as proof of operating-system accessibility or screen-reader integration.",
+      "Don't add raster UI assets for the current weather drawings; they are native line geometry."
+    ]
+  }
+}

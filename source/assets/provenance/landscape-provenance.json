@@ -1,0 +1,26 @@
+{
+  "sky": {
+    "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+    "authors": "Greg Zaal / Jarod Guest",
+    "license": "CC0",
+    "sun_uv": [
+      0.5947265625,
+      0.2333984375
+    ],
+    "modifications": "Cloud opacity extracted from chroma; sun removed; artistic sunset and moonlight relighting."
+  },
+  "stars": {
+    "source": "https://svs.gsfc.nasa.gov/4851/",
+    "credit": "NASA/Goddard Space Flight Center Scientific Visualization Studio. Ernie Wright.",
+    "license": "Public domain",
+    "note": "Deep Star Maps 2020; astronomical catalogue visualization, not a photograph."
+  },
+  "terrain": {
+    "seed": 519,
+    "span_m": 512,
+    "resolution": 1024,
+    "model": "Art-directed random smooth deposits; not an erosion simulation."
+  },
+  "cloud-bank.hdr_sha256": "5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198",
+  "stars.exr_sha256": "69b841cd048c2ef35543eb1c5819b322530e78aa4b0cab97ec1de3ef56a4ddcd"
+}

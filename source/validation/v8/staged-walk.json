@@ -1,0 +1,113 @@
+{
+  "median_frame_work_ms": 3.751599695533514,
+  "median_frame_sleep_ms": 12.915066971133152,
+  "renderer": "AMD Radeon(TM) 860M Graphics",
+  "display": [
+    1280,
+    800
+  ],
+  "internal_resolution": [
+    480,
+    300
+  ],
+  "seconds": 7.007983099669218,
+  "frames": 277,
+  "median_fps": 58.52,
+  "p95_frame_ms": 24.74,
+  "median_gpu_ms": 10.09,
+  "audio_initialized": true,
+  "audio_driver": [
+    44100,
+    -16,
+    2
+  ],
+  "footsteps_played": 9,
+  "position": [
+    -46.0,
+    2.5267882347106934,
+    -277.595458984375
+  ],
+  "gust": 0.205236482563677,
+  "input_events": [
+    {
+      "time": 0.31,
+      "key": "q"
+    },
+    {
+      "time": 4.8,
+      "key": "w"
+    }
+  ],
+  "ui_actions": [],
+  "muted": false,
+  "soft_steps": 8,
+  "dense_steps": 9,
+  "pixel_size": 2,
+  "particles": 18000,
+  "particle_backend": "OpenGL transform feedback",
+  "footprints": 9,
+  "particle_contacts": 636091,
+  "sky_state": "Low sun",
+  "sky_time": 0.0,
+  "storm": 0.0,
+  "landmark_index": 0,
+  "structure_profile": [
+    220.0,
+    300.0,
+    500.0,
+    112.0,
+    325.0,
+    430.0,
+    270.0,
+    68.0
+  ],
+  "rain": 0.0,
+  "landmark_swaps": 0,
+  "landmark_visibility": 1.0,
+  "structure_events": 0,
+  "spatial_echoes": 9,
+  "skipped_echoes": 0,
+  "structure_responses": 0,
+  "listening_seconds": 0.0,
+  "autowalk": false,
+  "photographs": [],
+  "winter_air": {
+    "crystals": 0.8782461950632159,
+    "ice_fog": 0.0,
+    "ground_drift": 0.0
+  },
+  "piano_started": 0,
+  "piano_enabled": false,
+  "camera_sway": true,
+  "mouse_captured": false,
+  "menu_open": false,
+  "menu_page": 0,
+  "windowed": true,
+  "settings": {
+    "master": 0.75,
+    "wind": 0.8,
+    "music": 0.32,
+    "structures": 0.8,
+    "piano": false,
+    "sway": true,
+    "exposure": 1.0,
+    "sensitivity": 1.0,
+    "pixels": 2,
+    "scale": 0.75
+  },
+  "active": true,
+  "window_size": [
+    1280,
+    800
+  ],
+  "gl_viewport": [
+    0,
+    0,
+    1280,
+    800
+  ],
+  "context_initial_framebuffer_size": [
+    1280,
+    800
+  ]
+}

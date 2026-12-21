@@ -1,0 +1,65 @@
+SNOW
+
+Double-click Snow.exe. Walk for a while. Headphones help.
+There is no menu, objective, or destination.
+
+W A S D       Walk
+Mouse         Look
+Arrow keys    Look without a mouse
+Shift         Walk faster
+Ctrl          Walk slowly
+Esc           Quit
+Tab           Release / recapture the mouse
+F1            Show / hide controls
+M             Mute / unmute
+P             Piano off / on (wind and footfalls stay on)
+B             Turn gentle camera sway off / on
+F2            Pixel style: coarse (default), medium, fine
+F3            Cycle render resolution (50%, 67%, 75%, 100%)
+F11           Window / fullscreen
+F12           Save a photograph in Screenshots beside the executable
+
+Starts with a deliberate 3-pixel grid and ordered colour dithering, capped at
+60 fps. F2 offers finer grids. If GPU time stays high, internal rendering
+resolution lowers automatically. The controls remain crisp.
+Switching away releases the mouse and pauses audio. Click the game to return.
+
+Everything is local. No account, internet connection, installer or Python needed.
+The source folder contains the editable game, GLSL shaders and original assets.
+
+The scene starts under low winter sun. Sunset arrives after about 6 minutes,
+blue hour deepens over the following 12 minutes, and full night arrives at 24
+minutes. It then stays night, with drifting clouds, stars and moonlight.
+The snowfield has low dunes, smaller wind-carved ridges, and grain-scale shading.
+Your height follows the surface. Footprints linger behind you and gradually fill
+with blowing snow, faster during strong gusts.
+Wind fronts have irregular timing, changing directions, quiet gaps and strong
+bursts. Larger currents overlap local eddies; particles retain their momentum.
+Fresh flakes tumble, fine powder stays suspended, and surface grains bounce.
+The same wind drives ground powder, airborne crystals, haze and directional audio.
+Footfalls follow distance travelled, alternating feet and blending 24 icy crust
+variations with 18 softer powder variations across coherent patches of snow.
+Wind and footfalls are original synthesized foley. Quiet solo piano enters
+after a few seconds, with long silent intervals between complete performances.
+See Music credits.txt for the recording's attribution and free-use license.
+This is an artistic interpretation of fresh snow, not an acoustic simulation.
+Research notes.txt explains the natural observations, graphics methods, sources,
+and deliberate approximations behind this revision.
+
+References that informed the material and sound:
+NSIDC, Science of Snow (snow absorption, grain compression, light):
+https://nsidc.org/learn/parts-cryosphere/snow/science-snow
+NOAA snowfield photograph on Unsplash (wind-shaped surface):
+https://unsplash.com/photos/snowy-field-photograph-BtI8HwiHbsg
+ModernGL 5.12 context documentation:
+https://moderngl.readthedocs.io/en/5.12.0/topics/context.html
+Pygame mixer documentation:
+https://www.pygame.org/docs/ref/mixer.html
+
+Rococo by colter informed the pixelation, dithering and layered atmospheric pass:
+https://culture.itch.io/rococo
+
+All game textures and foley were generated locally. Piano is the freely licensed
+"Prelude No. 23" by Chris Zabriskie. Rococo's assets are not used in Snow.
+The reference photograph is not included. Third-party runtime notices are
+included in the source/licenses folder.

@@ -1,0 +1,35 @@
+SNOW v8 BUILD AND VERIFICATION
+
+Use an existing Python 3.12 environment satisfying source/requirements-build.txt.
+No dependency was installed or upgraded for this revision. Verified environment:
+C:\Users\hunkb\Documents\Codex\2026-10-26\there-s-a-folder-on-my-3\work\venv\Scripts\python.exe
+
+From source, run:
+  .\build.ps1 -Python C:\path\to\python.exe
+
+The staged binary is ../work/build-v8/dist/Snow.exe. Test and verify it before
+copying over ../Snow.exe. Normal launches use the Windows temporary folder for unpacking. During
+verification, set TEMP and TMP to ../work/temp so all agent output stays in
+Taiga. The EXE and launcher retain normal portability.
+
+Current checks, from source:
+  python -m pytest -q -p no:cacheprovider --basetemp ../work/test-temp
+  python qa_v8.py
+  python qa_audio_v8.py
+  python gpu_model_qa.py
+  python package_qa.py ../work/build-v8/dist/Snow.exe validation/v8/package.json
+
+All current render and audio checks use hidden windows and silent SDL output.
+qa_audio_v8 reads actual SDL postmix PCM and checks the conservative constructive
+peak bound against 0.95. It does not establish subjective headphone quality.
+
+Bounded executable check:
+  Snow.exe --hidden --silent --smoke 30 --tour --state 3 --report report.json
+Use absolute --report/--capture paths inside Taiga when launching elsewhere.
+--event-script injects native events; --settings isolates test preferences.
+
+Baked assets ship. build_v8_audio.py regenerates the original new audio bank
+with seed 819510 using the already-present NumPy/SciPy environment. SciPy is
+excluded from the runtime executable. Other original asset generators and
+credits remain. Concrete map source/checksums: assets/concrete-provenance.json.
+The game has no runtime network dependency and uses no Minecraft mod code.

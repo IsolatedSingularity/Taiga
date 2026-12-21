@@ -1,0 +1,53 @@
+SNOW v8 - installed release verification
+2026-11-03, America/Edmonton
+
+Snow.exe and Start Snow.bat are updated in this folder. Low sun always starts;
+Cold rain replaces Blue hour; only the left weather selector remains. Weather
+changes drive a continuous 24-second physical transformation. Connected outside
+and ground-level interior routes remain open. Upper galleries are scenery.
+
+80 regression tests passed, from the unchanged 58-test baseline. Reviewed 44
+production views including all four exterior directions per profile, entrances,
+interiors, near concrete, footprints, intermediate forms and native UI sizes.
+Shared CPU/GPU geometry and cover were checked on 2,048 points at each of eight
+current/intermediate profiles, max distance error 0.0000621 m. Actual footprint
+pixels and rendered depth changed as expected. The original snow integrator
+and its existing p99 0.003 m numerical limits pass; one old wrap outlier remains.
+
+Actual silent SDL postmix checks verify gain scaling, mute/focus silence,
+16 uninterrupted reflection tails, natural completion and asynchronous playback.
+The conservative constructive mix bound is 0.9245, below the unchanged 0.95
+limit. All new structural/rain/slush audio is original local synthesis.
+
+The frozen game matches all 11 runtime modules and 121 assets/shaders exactly.
+Timed native events verified weather pointer/keyboard operation, interrupted
+morph completion, collision/continuous-walk interruption, optional listening,
+mute/focus, saved preferences, fullscreen/detail/resolution and UI-free photos.
+A separate packaged walk produced 9 footfalls and 9 reflected returns. These
+are real SDL handlers with injected input, not a physical-input playthrough.
+
+Final installed EXE: 20.01-second storm walk on AMD Radeon(TM) 860M Graphics.
+Output 1920x1200; internal 720x450; median 58.55 FPS;
+p95 frame 23.28 ms; median GPU 12.54 ms. This is a bounded local timing
+check, not a long-session stress run or cross-hardware benchmark.
+
+The BAT launched cold rain from a different working directory. Restart without
+a state argument returned to Low sun. Missing-executable BAT exits status 1.
+Portable unpacking is retained; QA confined temporary files inside Taiga.
+Exact preceding EXE and complete source/assets/evidence: Previous/Snow-v7.exe
+and Previous/source-v7.zip. Unused source/effects and older QA were deleted
+only after exact comparison with that archive. Build scratch is cleaned last.
+
+Limits: subjective headphone listening and physical keyboard/mouse play remain
+unverified. Sound propagation, weather and material response are bounded game
+approximations. Reflections use the sky; dynamic roof snow accumulation and vertical
+traversal are absent. No paid services or dependency changes were used.
+
+Evidence: source/validation/v8/release.json, package.json, tests.txt, audio.json,
+geometry-render.json, cardinal-review.json, gpu-model.json, source.diff,
+scope-audit.json, cleanup.json and qa-corrections.txt. Current reproducible QA
+and build scripts remain in source. First failures are retained and explained.
+
+Executable SHA256: 2561b4f156ed5fe56ec78170228abc6be3f006463f694a4b2bc5c510b87db9e9
+
+Final cleanup: 318.0 MiB of build/test scratch removed; no game processes remain.

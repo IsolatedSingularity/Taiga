@@ -1,0 +1,7 @@
+CONCRETE MATERIAL
+
+Powered by Poly Haven: https://polyhaven.com
+Concrete, Rob Tuytel, CC0: https://polyhaven.com/a/concrete
+Photographic albedo, OpenGL normal and roughness maps. World-space repeat: 4 metres.
+Published MD5 checksums verified. Exact source URLs and hashes: source/assets/concrete-provenance.json.
+The application is offline and does not use the live API.

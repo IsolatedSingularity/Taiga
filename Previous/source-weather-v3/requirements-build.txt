@@ -1,0 +1,4 @@
+-r requirements.txt
+scipy==1.18.0
+pyinstaller==6.21.0
+pytest==8.4.2

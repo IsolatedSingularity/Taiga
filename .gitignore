@@ -1,0 +1,15 @@
+# Files >= 100 MB (exceed GitHub's 100 MiB file size limit)
+/Snow.exe
+/Previous/Snow-v8.exe
+/Previous/Snow-v7.exe
+/Previous/Snow-v6.exe
+/Previous/source-v7.zip
+/source/raw_audio/rain/609035__szegvari__winter-fantasy-witch-dark-forest-river-coyote-rain-snow-wind-birds-dogs-nature-atmosphere-ambient-surround.wav
+
+# Local virtual environment and working directory
+/work/
+
+# Python bytecode and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/

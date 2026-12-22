@@ -57,6 +57,20 @@ class UneaseDirector:
         self.next_creature = 0.0
         self.run_card_triggered = False
 
+        # Red Tree uncanny mind-games:
+        #   - Occasional subtle violent shudder/tremor every 11..26s when nearby
+        #   - Occasional gaslighting ground-sink: smoothly sinks into the snow when glanced at,
+        #     then silently pops straight back up once you turn completely away!
+        self.red_tree_shake = 0.0
+        self.red_tree_shake_left = 0.0
+        self.next_red_shake = self.rng.uniform(11.0, 22.0)
+        self.red_tree_sink = 0.0
+        self.red_tree_sink_state = 'up'  # 'up' | 'sinking' | 'hidden'
+        self.red_tree_glance_t = 0.0
+        self.next_red_sink = 14.0
+        self.red_tree_sinks_triggered = 0
+        self.red_tree_tremors_triggered = 0
+
         # Haunted distant monolith (one fixed distant bearing per biome, visible only in thick whiteout/fog)
         self.monolith_coords = {
             0: (48.0, 182.0, 0.35),     # Boreal Taiga far northern ridge
@@ -85,6 +99,13 @@ class UneaseDirector:
         self.red_tree_periph = False
         self.next_creature = 0.0
         self.run_card_triggered = False
+        self.red_tree_shake = 0.0
+        self.red_tree_shake_left = 0.0
+        self.next_red_shake = self.age + self.rng.uniform(11.0, 22.0)
+        self.red_tree_sink = 0.0
+        self.red_tree_sink_state = 'up'
+        self.red_tree_glance_t = 0.0
+        self.next_red_sink = self.age + 14.0
 
     def update(
         self,
@@ -99,7 +120,16 @@ class UneaseDirector:
         stalker_active_near: bool = False,
     ):
         """Advance all subtle unease systems. Returns dict of optional one-shot audio/UI triggers."""
-        events = {'phantom_step': None, 'horror_swell': None, 'creature': None, 'run_card': False}
+        events = {
+            'phantom_step': None,
+            'horror_swell': None,
+            'creature': None,
+            'run_card': False,
+            'red_mode_locked': False,
+            'is_aurora_night': False,
+            'red_tree_tremor': None,
+            'red_tree_sink': None,
+        }
         if dt <= 0.0:
             return events
         self.age += dt
@@ -134,8 +164,71 @@ class UneaseDirector:
         if f3_n > 1e-5:
             f3 = f3 / f3_n
         rt_dot = float(np.dot(to_rt / max(rt_dist, 1e-4), f3))
-        self.red_tree_periph = (not paused) and (rt_dist < 58.0) and (0.48 <= rt_dot <= 0.90)
-        staring_red = (not paused) and (rt_dist < 78.0) and (rt_dot > 0.90)
+
+        # ---- 0a. Red Tree Psychological Mind-Games: Occasional Subtle Violent Tremor & Gaslighting Ground-Sink! ----
+        if not paused:
+            # 1) Gaslighting ground-sink (pre-Dark-Mode ONLY!):
+            #    When glancing at the Red Tree from mid-distance (26..115m), occasionally sinks smoothly into
+            #    the snow leaving nothing there — then silently returns the instant you turn away (rt_dot < -0.22)!
+            if self.red_tree_active:
+                self.red_tree_sink_state = 'up'
+                self.red_tree_sink = max(0.0, self.red_tree_sink - dt * 1.4)
+            elif self.red_tree_sink_state == 'up':
+                self.red_tree_sink = 0.0
+                if (
+                    self.age >= self.next_red_sink
+                    and 26.0 <= rt_dist <= 115.0
+                    and 0.66 <= rt_dot <= 0.995
+                    and self.red_tree_stare < 2.0
+                ):
+                    self.red_tree_glance_t += dt
+                    if self.red_tree_glance_t >= 0.75:
+                        self.red_tree_glance_t = 0.0
+                        if self.rng.random() < 0.45:
+                            self.red_tree_sink_state = 'sinking'
+                            self.red_tree_stare = 0.0
+                            self.red_tree_sinks_triggered += 1
+                            events['red_tree_sink'] = rt.copy()
+                        else:
+                            self.next_red_sink = self.age + self.rng.uniform(28.0, 52.0)
+                else:
+                    self.red_tree_glance_t = max(0.0, self.red_tree_glance_t - dt * 1.2)
+            elif self.red_tree_sink_state == 'sinking':
+                # Smoothly drag the crimson tree straight down into the earth over ~2.1s!
+                self.red_tree_sink = min(1.0, self.red_tree_sink + dt * 0.48)
+                self.red_tree_stare = max(0.0, self.red_tree_stare - dt * 2.5)
+                if self.red_tree_sink >= 1.0:
+                    self.red_tree_sink_state = 'hidden'
+            elif self.red_tree_sink_state == 'hidden':
+                self.red_tree_sink = 1.0
+                # The moment you turn completely away and look elsewhere, it silently pops right back up!
+                if rt_dot < -0.22:
+                    self.red_tree_sink_state = 'up'
+                    self.red_tree_sink = 0.0
+                    self.next_red_sink = self.age + self.rng.uniform(42.0, 78.0)
+
+            # 2) Occasional brief subtle violent shudder/tremor while visible & upright!
+            if self.red_tree_sink < 0.12 and rt_dist < 125.0:
+                if self.red_tree_shake_left > 0.0:
+                    self.red_tree_shake_left = max(0.0, self.red_tree_shake_left - dt)
+                    self.red_tree_shake = min(1.0, self.red_tree_shake_left / 0.25)
+                else:
+                    self.red_tree_shake = 0.0
+                    if self.age >= self.next_red_shake:
+                        self.red_tree_shake_left = self.rng.uniform(0.45, 0.92)
+                        self.red_tree_shake = 1.0
+                        self.next_red_shake = self.age + self.rng.uniform(11.0, 26.0)
+                        self.red_tree_tremors_triggered += 1
+                        events['red_tree_tremor'] = rt.copy()
+            else:
+                self.red_tree_shake = 0.0
+                self.red_tree_shake_left = 0.0
+
+        tree_visible = self.red_tree_sink < 0.35
+        self.red_tree_periph = (not paused) and tree_visible and (rt_dist < 72.0) and (0.48 <= rt_dot <= 0.90)
+        staring_red = (not paused) and tree_visible and (rt_dist < 88.0) and (rt_dot > 0.90)
+        is_aurora_night = (float(cycle.aurora) > 0.30) and (float(cycle.overcast) < 0.65) and (float(daylight) < 0.30)
+        events['is_aurora_night'] = is_aurora_night
         if staring_red:
             self.red_tree_stare = min(5.0, self.red_tree_stare + dt)
             self.red_tree_away = 0.0
@@ -144,14 +237,17 @@ class UneaseDirector:
                 self.red_tree_lock_t = 0.0
                 self.run_card_triggered = False
                 self.red_tree_track = (self.red_tree_track + 1) % 2
+                events['red_mode_locked'] = True
                 # Trigger first distant prowling creature vocalization ~2.8s after darkness locks in!
                 self.next_creature = self.age + 2.8
         elif not paused:
-            # Looking away before lock-in immediately drains stare & reverts the sky/world!
+            # Looking away BEFORE lock-in immediately drains stare & reverts sky/world.
+            # Once Dark Mode locks in, it stays PERSISTENT even while looking away or surrounded —
+            # ONLY dissipating if the walker sprints very far away from the Red Tree (> 180 m)!
             self.red_tree_stare = max(0.0, self.red_tree_stare - dt * 1.9)
             if self.red_tree_active:
                 self.red_tree_away += dt
-                if (self.red_tree_lock_t > 14.0 and self.red_tree_away > 5.0) or rt_dist > 98.0:
+                if rt_dist > 180.0:
                     self.red_tree_active = False
 
         if not paused:
@@ -160,7 +256,6 @@ class UneaseDirector:
                 self.red_tree_dark = min(1.0, self.red_tree_dark + dt * 0.55)
                 # Trigger fullscreen Pocket-style 'Run' card + deep sub-bass drop + woman's warning
                 # STRICTLY during Night when the auroras are out (Polar Night)!
-                is_aurora_night = (float(cycle.aurora) > 0.30) and (float(cycle.overcast) < 0.65) and (float(daylight) < 0.30)
                 if is_aurora_night and not self.run_card_triggered and self.red_tree_lock_t >= 1.40:
                     self.run_card_triggered = True
                     events['run_card'] = True

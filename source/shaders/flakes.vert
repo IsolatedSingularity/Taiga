@@ -38,14 +38,14 @@ void main(){
     float fineCrystal = float(!isSalt && !isFresh);
 
     // Weather-accurate visibility per snow species:
-    // Clear sky (snowfall==0): NO giant falling dendrites; only diamond-dust glints & gust spindrift!
+    // Clear Low Sun (snowfall==0): NO giant falling dendrites; luminous suspended diamond-dust glints & gust spindrift!
     float speciesVis = 0.;
     if(isSalt){
         speciesVis = groundDriftAmt * .85 + snowfall * .35;
     } else if(isFresh){
         speciesVis = snowfall;
     } else {
-        speciesVis = max(snowfall * .95, crystalAir * .55);
+        speciesVis = max(snowfall * .95, crystalAir * .78);
     }
     speciesVis = clamp(speciesVis, 0., 1.) * (1. - rain * .99);
 
@@ -75,8 +75,8 @@ void main(){
     alpha *= isSalt ? .80 : 1.0;
     alpha *= 1. - outpostCovered(position) * (isSalt ? .82 : 1.0);
 
-    warmth = pow(max(dot(normalize(delta + vec3(1e-5)), sun), 0.), 8.) * daylight;
-    glimmer = crystalAir * fineCrystal * pow(max(sin(time * (.7 + character.y * .4) + shape.z), 0.), 20.) * (.35 + warmth * .65);
+    warmth = pow(max(dot(normalize(delta + vec3(1e-5)), sun), 0.), 6.) * daylight;
+    glimmer = crystalAir * fineCrystal * pow(max(sin(time * (1.1 + character.y * .7) + shape.z * 2.1), 0.), 16.) * (.45 + warmth * .85);
     float ld = length(position - lanternPos);
     lanternGlow = lanternIntensity * exp(-ld * .24);
 }

@@ -5,7 +5,6 @@ import math
 import numpy as np
 from biomes import (
     biome_macro_height,
-    is_on_ice,
     outpost_base_y,
     red_tree_world_pos,
     LAKE_LEVEL,
@@ -684,37 +683,6 @@ def build_rowboat_mesh():
     return mb.finish()
 
 
-def build_trail_post_mesh():
-    """Weathered Nordic winter trail marker stake with diagonal X-cross."""
-    mb = _MeshBuilder()
-    wood = (0.21, 0.16, 0.12)
-    red_fade = (0.38, 0.14, 0.12)  # classic faded Nordic crimson winter trail cross
-    mb.add_box((0.0, 1.15, 0.0), (0.06, 1.25, 0.06), 0.35, 0.0, 1.0, wood)
-    # Cross-bars near top
-    for ang in (0.65, -0.65):
-        c, s = math.cos(ang), math.sin(ang)
-        hl = 0.42
-        hw = 0.045
-        p0 = (-c * hl, 1.98 - s * hl, 0.07)
-        p1 = (c * hl, 1.98 + s * hl, 0.07)
-        # Build outward-facing front (+Z) and back (-Z) faces of the cross bar
-        mb.add_quad(
-            (p0[0] + s * hw, p0[1] - c * hw, 0.08),
-            (p1[0] + s * hw, p1[1] - c * hw, 0.08),
-            (p1[0] - s * hw, p1[1] + c * hw, 0.08),
-            (p0[0] - s * hw, p0[1] + c * hw, 0.08),
-            0.25, 0.0, 1.0, red_fade,
-        )
-        mb.add_quad(
-            (p0[0] - s * hw, p0[1] + c * hw, -0.08),
-            (p1[0] - s * hw, p1[1] + c * hw, -0.08),
-            (p1[0] + s * hw, p1[1] - c * hw, -0.08),
-            (p0[0] + s * hw, p0[1] - c * hw, -0.08),
-            0.25, 0.0, 1.0, red_fade,
-        )
-    return mb.finish()
-
-
 def build_figure_mesh():
     """Tall, still, narrow dark winter-coated peripheral silhouette (~2.05 m tall)."""
     mb = _MeshBuilder()
@@ -886,7 +854,7 @@ class BiomeScatter:
         d_spawn = np.hypot(xs - 0.0, zs + 18.0)
         d_vista = np.hypot(xs - 4.0, zs - 12.0)
         d_red = np.hypot(xs - float(rt[0]), zs - float(rt[2]))
-        keep = (d_spawn > 8.5) & (d_vista > 11.5) & (d_red > 6.5) & (rng.random(n) < np.clip(density * 0.78, 0.12, 0.90))
+        keep = (d_spawn > 8.5) & (d_vista > 11.5) & (d_red > 4.2) & (rng.random(n) < np.clip(density * 0.78, 0.12, 0.90))
         xs, zs = xs[keep], zs[keep]
         ys = biome_macro_height(xs, zs, 0) - 0.15
         kinds = rng.random(len(xs))
@@ -925,7 +893,7 @@ class BiomeScatter:
         d_dock = np.hypot(xs - 11.0, zs + 211.0)
         d_boat = np.hypot(xs + 12.5, zs + 214.5)
         d_red = np.hypot(xs - float(rt[0]), zs - float(rt[2]))
-        keep = (ys > LAKE_LEVEL + 0.50) & (d_spawn > 9.5) & (d_dock > 7.0) & (d_boat > 5.0) & (d_red > 6.5)
+        keep = (ys > LAKE_LEVEL + 0.50) & (d_spawn > 9.5) & (d_dock > 7.0) & (d_boat > 5.0) & (d_red > 4.2)
         xs, ys, zs = xs[keep], ys[keep], zs[keep]
         kinds = rng.random(len(xs))
         for x, y, z, k in zip(xs, ys, zs, kinds):
@@ -970,7 +938,7 @@ class BiomeScatter:
         zs = np.sin(ang) * rad
         d_spawn = np.hypot(xs - 0.0, zs + 45.0)
         d_red = np.hypot(xs - float(rt[0]), zs - float(rt[2]))
-        keep = (d_spawn > 9.5) & (d_red > 7.5)
+        keep = (d_spawn > 9.5) & (d_red > 5.0)
         xs, zs = xs[keep], zs[keep]
         ys = biome_macro_height(xs, zs, 2)
         kinds = rng.random(len(xs))
@@ -1006,7 +974,7 @@ class BiomeScatter:
         d_path = np.hypot(xs - 2.0, zs - 16.0)
         d_red = np.hypot(xs - float(rt[0]), zs - float(rt[2]))
         density = 0.58 + 0.28 * np.sin(xs * 0.024) * np.cos(zs * 0.022)
-        keep = (d_cabin > 14.5) & (d_path > 9.0) & (d_red > 6.5) & (rng.random(n) < np.clip(density, 0.28, 0.85))
+        keep = (d_cabin > 14.5) & (d_path > 9.0) & (d_red > 4.2) & (rng.random(n) < np.clip(density, 0.28, 0.85))
         xs, zs = xs[keep], zs[keep]
         ys = biome_macro_height(xs, zs, 3) - 0.15
         kinds = rng.random(len(xs))

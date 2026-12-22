@@ -65,12 +65,13 @@ void main(){
     vec3 bubbleCol = vec3(0.68, 0.82, 0.96) * (bubbles1 * 0.42 + bubbles2 * 0.25);
     vec3 iceBody = (deepIce + crackCol * 0.62 + bubbleCol * 0.38) * (amb * 1.45 + keyCol * 0.85);
 
-    // Crisp Fresnel reflection of sky, clouds, aurora, moon & sun (8-step fast aurora reflection)
+    // Crisp mirror-black Fresnel reflection of sky, stars, Belt of Venus & Polar Night aurora!
     vec3 reflDir = reflect(rd, n);
     vec3 skyRefl = fullSkyColorRefl(reflDir);
-    float fres = 0.05 + 0.95 * pow(1. - max(dot(n, -rd), 0.), 4.0);
-    float gloss = 1. - driftPatch * 0.85;
-    vec3 col = mix(iceBody, skyRefl * (0.72 + 0.28 * shadow), clamp(fres * gloss * 0.86, 0.05, 0.84));
+    float aurMirror = 1.0 + 0.36 * auroraStrength * (1. - overcast * 0.88) * (1. - daylight);
+    float fres = 0.06 + 0.94 * pow(1. - max(dot(n, -rd), 0.), 3.8);
+    float gloss = 1. - driftPatch * 0.86;
+    vec3 col = mix(iceBody, skyRefl * aurMirror * (0.80 + 0.24 * shadow), clamp(fres * gloss * 0.92, 0.06, 0.90));
 
     // Specular ice gleam from Sun / Moon
     vec3 halfV = normalize(keyDir - rd);
@@ -89,7 +90,8 @@ void main(){
         // Ring radius stays under the nearest cell edge (.5 - jitter) so it never clips into square seams.
         vec2 off = fract(p.xz * 3.5) - .5 - jit * .36;
         float tick = fract(time * 2.1 + h21(cell));
-        float ring = exp(-pow((length(off) - tick * .30) / (.03 + tick * .02), 2.));
+        float drI = (length(off) - tick * .30) / (.03 + tick * .02);
+        float ring = exp(-drI * drI);
         float splash = ring * (1. - tick) * (1. - tick) * step(.42, h21(cell + 13.));
         col += vec3(.20, .27, .34) * splash * rain * (1. - driftPatch) * detail;
     }

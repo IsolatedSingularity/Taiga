@@ -293,14 +293,17 @@ def test_ui_contrast_and_organized_full_range_audio_assets():
             lo = float(np.mean(sp[(fq >= 100) & (fq <= 1000)]))
             assert hi > lo * 0.03, f'redtree_space{k} looks muffled!'
 
-    # Verify backward mumble is genuinely distinct from forward mumble (time-reversed!)
+    # Verify backward mumble is genuinely time-reversed with reverse-reverb pre-echo tail!
     with wave.open(str(HORROR_DIR / 'creature_mumble0.wav'), 'rb') as wf1, wave.open(str(HORROR_DIR / 'creature_mumble_rev0.wav'), 'rb') as wf2:
         a1 = np.frombuffer(wf1.readframes(wf1.getnframes()), dtype='<i2').astype(float)
         a2 = np.frombuffer(wf2.readframes(wf2.getnframes()), dtype='<i2').astype(float)
-        assert len(a1) == len(a2)
-        # Reversing a2 should correlate strongly (>0.95) with a1!
-        corr = float(np.corrcoef(a1, a2[::-1])[0, 1])
-        assert corr > 0.95
+        assert len(a2) > len(a1)
+        rev_back = a2[::-1][:len(a1)]
+        corr_rev = float(np.corrcoef(a1, rev_back)[0, 1])
+        corr_fwd = abs(float(np.corrcoef(a1, a2[:len(a1)])[0, 1]))
+        assert corr_rev > 0.30 and corr_rev > corr_fwd * 3.0, f'Reversed mumble check failed: rev={corr_rev:.3f} fwd={corr_fwd:.3f}'
+    assert len(list(HORROR_DIR.glob('monster_breath_loop[0-9].wav'))) == 4
+    assert (HORROR_DIR / 'teeth_chatter_loop.wav').exists()
 
 
 def test_15_bone_character_rigs_have_zero_arm_torso_intersection():
@@ -391,54 +394,109 @@ def test_unease_dark_mode_run_card_and_roamer_convergence():
         assert 'post' not in sc.data[b] and 'cairn' not in sc.data[b]
         assert len(sc.data[b]['red_tree']) == 1
 
-    # 1. DAYTIME Red Tree stare: locks darkness ON, triggers creature events, NEVER fires night-only 'Run' card!
+    # 0. Verify Red Tree is placed further away from spawn (>= 65 m in all 4 biomes!)
+    from biomes import spawn_view
+    for b in range(len(BIOME_LABELS)):
+        sx, sz, _, _ = spawn_view(b)
+        rt_b = red_tree_world_pos(b)
+        assert math.hypot(float(rt_b[0]) - sx, float(rt_b[2]) - sz) >= 65.0, f'Red Tree too close to spawn in biome {b}'
+
+    # 1. DAYTIME Red Tree stare: locks darkness ON, triggers creature events, NEVER fires night-only 'Run' card,
+    #    and stays PERSISTENT even when looking away (only ending beyond 180 m from the Red Tree)!
     u_day = UneaseDirector(seed=42)
-    pos = np.array([0.0, 1.7, -18.0])
     rt = red_tree_world_pos(0)
+    pos = np.array([float(rt[0]) + 28.0, 1.7, float(rt[2]) - 22.0])
     look_rt = np.array([float(rt[0]), float(rt[1]) + 5.2, float(rt[2])]) - pos
     look_rt /= np.linalg.norm(look_rt)
     c_day = WinterWeatherCycle(0)
     day_run_cards = 0
+    day_locks = 0
     got_creature = False
     for _ in range(85):
         ev = u_day.update(0.1, pos, look_rt, 0.0, 0, c_day, daylight=1.0)
         if ev['run_card']:
             day_run_cards += 1
+        if ev['red_mode_locked']:
+            day_locks += 1
+            assert not ev['is_aurora_night']
         if ev['creature'] is not None:
             got_creature = True
-    assert u_day.red_tree_active and u_day.red_tree_dark > 0.90 and got_creature
+    assert u_day.red_tree_active and u_day.red_tree_dark > 0.90 and got_creature and day_locks == 1
     assert day_run_cards == 0, 'Run card must NOT trigger during daytime!'
+    # Looking away for 20s must NOT end Dark Mode!
+    look_away = -look_rt
+    for _ in range(200):
+        u_day.update(0.1, pos, look_away, 0.0, 0, c_day, daylight=1.0)
+    assert u_day.red_tree_active and u_day.red_tree_dark > 0.95, 'Dark Mode must stay persistent when looking away!'
+    # Sprinting far away (>180 m from Red Tree) clears Dark Mode
+    far_pos = np.array([float(rt[0]) + 195.0, 1.7, float(rt[2])], dtype=float)
+    u_day.update(0.1, far_pos, look_away, 6.0, 0, c_day, daylight=1.0)
+    assert not u_day.red_tree_active, 'Dark Mode should clear after escaping >180 m from the Red Tree!'
 
-    # 2. POLAR NIGHT Red Tree stare: fires night-only 'Run' card exactly once!
+    # 1b. Red Tree mind-games: occasional subtle tremor AND gaslighting ground-sink -> returns on turn-away!
+    u_trick = UneaseDirector(seed=7)
+    u_trick.age = 20.0
+    u_trick.next_red_sink = 0.0
+    u_trick.next_red_shake = 0.0
+    u_trick.red_tree_sink_state = 'sinking'
+    for _ in range(30):
+        u_trick.update(0.1, pos, look_rt, 0.0, 0, c_day, daylight=1.0)
+    assert u_trick.red_tree_sink_state == 'hidden' and u_trick.red_tree_sink >= 0.99
+    # Turning completely away silently pops the Red Tree straight back up!
+    u_trick.update(0.1, pos, look_away, 0.0, 0, c_day, daylight=1.0)
+    assert u_trick.red_tree_sink_state == 'up' and u_trick.red_tree_sink == 0.0
+
+    # 2. POLAR NIGHT Red Tree stare: fires night-only 'Run' card exactly once (and flags is_aurora_night=True)!
     u_night = UneaseDirector(seed=42)
     c_night = WinterWeatherCycle(5)  # Polar night (aurora=1.0, daylight=0.0)
     night_run_cards = 0
+    night_lock_aurora = False
     for _ in range(85):
         ev = u_night.update(0.1, pos, look_rt, 0.0, 0, c_night, daylight=0.0)
+        if ev['red_mode_locked']:
+            night_lock_aurora = bool(ev['is_aurora_night'])
         if ev['run_card']:
             night_run_cards += 1
-    assert u_night.red_tree_active and night_run_cards == 1
+    assert u_night.red_tree_active and night_run_cards == 1 and night_lock_aurora
 
-    # 3. Verify 8 dwellers/biome (including 1 unique Scissor creature), ZERO Dark Mode teleporting,
-    #    and ALL 8 genuinely walk across the map from their real positions into the staring ring!
+    # 3. Verify fixed 4 widely spread dwellers/biome (incl. faster towering 1.32x Apex Scissor creature),
+    #    ZERO Dark Mode teleporting, map-wide convergence -> agonizing slow inching + Dark Mode head-shaking!
     rd = RoamerDirector()
     for b in range(len(BIOME_LABELS)):
         rd.reset_biome(b, scatter=sc)
-        assert len(rd.roamers) == 8
-        assert sum(1 for r in rd.roamers if r.archetype == 'scissors') == 1
+        assert len(rd.roamers) == 4
+        sc_list = [r for r in rd.roamers if r.archetype == 'scissors']
+        others = [r for r in rd.roamers if r.archetype != 'scissors']
+        assert len(sc_list) == 1 and sc_list[0].scale >= 1.30
+        assert sc_list[0].speed > max(r.speed for r in others), 'Scissor creature must be faster than others!'
+        sx, sz, _, _ = spawn_view(b)
+        assert all(math.hypot(float(r.pos[0]) - sx, float(r.pos[2]) - sz) >= 55.0 for r in rd.roamers), (
+            f'Roamers too crowded near spawn in biome {b}'
+        )
     rd.reset_biome(0, scatter=sc)
+    pos_spawn = np.array([0.0, 1.7, -18.0])
     gfn = lambda x, z: walkable_height(x, z, 0)
     before_pos = [r.pos.copy() for r in rd.roamers]
-    rd.update(0.1, pos, 0, gfn, scatter=sc, dark_mode=True, player_yaw=0.0)
+    rd.update(0.1, pos_spawn, 0, gfn, scatter=sc, dark_mode=True, player_yaw=0.0)
     for r, bp in zip(rd.roamers, before_pos):
         step_jump = math.hypot(float(r.pos[0] - bp[0]), float(r.pos[2] - bp[2]))
         assert step_jump < 1.0, f'Dark Mode teleported {r.model_key} by {step_jump:.1f}m!'
-    # Sustained map-wide convergence: all 8 dwellers walk from up to 110m away into the close staring ring
-    for _ in range(520):  # 52s of sustained convergence
-        rd.update(0.1, pos, 0, gfn, scatter=sc, dark_mode=True, player_yaw=0.0)
-    dists = [math.hypot(float(r.pos[0] - pos[0]), float(r.pos[2] - pos[2])) for r in rd.roamers]
-    assert all(2.2 <= d <= 6.2 for d in dists), f'Dark-mode roamers did not converge to staring ring: {dists}'
+    # Sustained map-wide convergence from wide spread (up to 180m) + agonizing slow inching + Silent Hill head-shake!
+    max_head_shake = 0.0
+    for _ in range(560):  # 56s of sustained Dark Mode
+        rd.update(0.1, pos_spawn, 0, gfn, scatter=sc, dark_mode=True, player_yaw=0.0)
+        max_head_shake = max(max_head_shake, max(r.head_shake for r in rd.roamers))
+    dists = [math.hypot(float(r.pos[0] - pos_spawn[0]), float(r.pos[2] - pos_spawn[2])) for r in rd.roamers]
+    assert all(1.55 <= d <= 6.2 for d in dists), f'Dark-mode roamers did not converge/inch cleanly: {dists}'
     assert all(r.staring > 0.75 and r.walk_amp < 0.30 for r in rd.roamers)
+    assert max_head_shake > 0.45, 'Expected Silent Hill violent head-shake bursts in Dark Mode!'
+    # Verify continued relentless slow inching over 25 more seconds (never clipping camera < 1.55m!)
+    mean_d_before = sum(dists) / len(dists)
+    for _ in range(250):
+        rd.update(0.1, pos_spawn, 0, gfn, scatter=sc, dark_mode=True, player_yaw=0.0)
+    dists_after = [math.hypot(float(r.pos[0] - pos_spawn[0]), float(r.pos[2] - pos_spawn[2])) for r in rd.roamers]
+    assert sum(dists_after) / len(dists_after) < mean_d_before, 'Creatures should keep slowly inching inward!'
+    assert all(d >= 1.55 for d in dists_after), f'Creature clipped player personal space: {dists_after}'
 
 
 def test_ctrl_minimizes_panel_to_compact_corner_pill():
@@ -446,14 +504,19 @@ def test_ctrl_minimizes_panel_to_compact_corner_pill():
     pygame.display.init()
     ui = FieldUI(ROOT)
     c = WinterWeatherCycle(0)
-    assert not ui.collapsed
-    ui.toggle_minimize()
+    # Minimalist HUD starts collapsed as sleek translucent corner pill
     assert ui.collapsed and not ui.open
     surf, rect = ui.draw((640, 480), c, DEFAULTS, None, '', 1)
     assert rect.height < 48 and pygame.Rect((0, 0), (640, 480)).contains(rect)
     assert surf.get_size() == rect.size
+    # Ctrl expands panel, second Ctrl collapses back to corner pill
     ui.toggle_minimize()
     assert not ui.collapsed and not ui.open
+    surf_exp, rect_exp = ui.draw((640, 480), c, DEFAULTS, None, '', 1)
+    assert rect_exp.height > 300 and pygame.Rect((0, 0), (640, 480)).contains(rect_exp)
+    assert surf_exp.get_size() == rect_exp.size
+    ui.toggle_minimize()
+    assert ui.collapsed and not ui.open
 
 
 def test_openal_soft_spatial_initializes_and_plays_redtree_and_rain_horror():
@@ -470,10 +533,17 @@ def test_openal_soft_spatial_initializes_and_plays_redtree_and_rain_horror():
     assert ss.al_run_boom_src is not None and ss.al_run_voice_src is not None
     assert ss.al_storm_howl is not None and ss.al_window_wind is not None and ss.al_rain_hood is not None
     assert ss.al_redtree_sub is not None and len(ss.al_stalker_sub) == 3
+    assert ss.al_lake_red_bed is not None and ss.al_redmode_growl_src is not None
+    assert len(ss.al_monster_breath_loops) == 4 and len(ss.al_roamer_breath_srcs) == 8
+    assert ss.al_scissor_chatter_loop is not None
+    assert len(ss.al_scissor_shear) == 5 and len(ss.al_teeth_chatter) == 5
+    assert ss.al_hearth_fire is not None
+    assert len(ss.al_frost_crack) == 6 and len(ss.al_cabin_creak) == 4
+    assert len(ss.al_ice_sing) == 4 and len(ss.al_ice_boom) == 3
     assert len(ss.al_roamer_steps) == 12
     assert len(ss.al_sarah_bufs) == 10
     basis = np.eye(3, dtype='f4')
-    # Verify exactly ONE redtree space track plays when red_tree_dark > 0, plus brooding sub-bass loop
+    # Boreal Taiga Red Mode: space track + sub-bass play, Frozen Lake eerie bed stays silent
     ss.update(
         0.05, 5.0, np.array([0.0, 1.7, 0.0]), basis, (0.0, 0.0), 0.0, 0, 0.2, (1.0, 0.0),
         1.0, 0.0, 0.0, 0.75, 0.8, 0.3, 0.8, True, False,
@@ -482,7 +552,15 @@ def test_openal_soft_spatial_initializes_and_plays_redtree_and_rain_horror():
     assert ss.redtree_active_idx == 1
     assert ss.al_redtree[1].is_playing() and not ss.al_redtree[0].is_playing()
     assert ss.al_redtree_sub.is_playing()
+    assert not ss.al_lake_red_bed.is_playing()
     assert ss.al_rain_horror.is_playing()
+    # Frozen Lake Red Mode: eerie ambient lake bed engages!
+    ss.update(
+        0.05, 5.1, np.array([0.0, 0.2, -200.0]), basis, (0.0, 0.0), 0.0, 1, 0.2, (1.0, 0.0),
+        0.0, 0.0, 0.0, 0.75, 0.8, 0.3, 0.8, True, False,
+        red_tree_dark=0.95, red_tree_track=1, red_tree_near=1.0, red_tree_stare=1.0,
+    )
+    assert ss.al_lake_red_bed.is_playing()
     ss.close()
 
 
@@ -508,8 +586,10 @@ def test_stalker_ai_peeking_gaze_freeze_backwalk_and_multishade_red_tree():
     fwd = np.array([0.0, 0.0, 1.0], dtype=float)
     gfn = lambda x, z: walkable_height(x, z, 0)
 
-    # Walk gently forward for 22s so 1-2 roamers promote to stalking & emit 3D snow footsteps
+    # Walk gently forward for 22s so 1-3 roamers promote to stalking, emit 3D footsteps & scissor shears,
+    # and keep head_shake strictly 0.0 outside Dark Mode!
     steps_seen = 0
+    shears_seen = 0
     for step_i in range(220):
         prev = [r.pos.copy() for r in rd.roamers]
         pos[2] += 0.12
@@ -517,13 +597,18 @@ def test_stalker_ai_peeking_gaze_freeze_backwalk_and_multishade_red_tree():
         rd.update(0.1, pos, 0, gfn, scatter=sc, dark_mode=False, player_yaw=0.0, player_forward=fwd, player_speed=1.2, weather_cover=0.8)
         for r, p0 in zip(rd.roamers, prev):
             assert math.hypot(float(r.pos[0] - p0[0]), float(r.pos[2] - p0[2])) < 0.8, 'Stalker teleported!'
+            assert r.head_shake == 0.0, 'Head-shaking must NOT activate outside Dark Mode!'
         steps_seen += len(rd.pending_steps)
+        shears_seen += len(rd.pending_shears)
         rd.pending_steps.clear()
+        rd.pending_shears.clear()
+        rd.pending_chatter.clear()
     stalkers = [r for r in rd.roamers if r.stalk_state != 'wander']
     assert len(stalkers) >= 1, 'Expected at least 1 dweller to enter stalking behavior!'
     assert steps_seen > 0, 'Expected stride-synced 3D stalker footsteps!'
+    assert shears_seen > 0, 'Expected blade-synced 3D Scissor shear snap events!'
 
-    # Turn camera straight onto a nearby stalking creature -> must enter gaze_freeze & emit eye_contact_event!
+    # Turn camera straight onto a nearby peeking creature -> must enter gaze_freeze or retract_cover & emit eye_contact_event!
     st = stalkers[0]
     st.pos[0] = pos[0] + 16.0
     st.pos[2] = pos[2] + 4.0
@@ -539,7 +624,7 @@ def test_stalker_ai_peeking_gaze_freeze_backwalk_and_multishade_red_tree():
         rd.update(0.05, pos, 0, gfn, scatter=sc, dark_mode=False, player_forward=look_st, player_speed=0.0)
         if rd.eye_contact_event is not None:
             got_eye_lock = True
-    assert got_eye_lock and st.stalk_state == 'gaze_freeze' and st.staring > 0.35
+    assert got_eye_lock and st.stalk_state in ('gaze_freeze', 'retract_cover') and st.staring > 0.35
 
     # Verify backwalk actually decrements walk_phase while staring directly at player!
     st.stalk_state = 'backwalk'
@@ -552,7 +637,7 @@ def test_stalker_ai_peeking_gaze_freeze_backwalk_and_multishade_red_tree():
 
 
 def test_postmix_cold_rain_and_dark_mode_headroom_no_clipping():
-    """Worst-case offline post-mix bus check: simultaneous rain + horror + droplets + Sarah shout + 808 sub < 0 dBFS."""
+    """Worst-case offline post-mix bus check: Cold Rain AND chaotic Dark Mode Lake chorus + Sarah shout + 808 sub < 0 dBFS."""
     from soundscape import OUTPUT_GAIN
 
     def load_stereo(path):
@@ -570,8 +655,8 @@ def test_postmix_cold_rain_and_dark_mode_headroom_no_clipping():
             a = np.tile(a, (reps, 1))
         return a[:N] * gain
 
-    # Worst-case active Cold Rain outdoors + Sarah shout + 808 sub-drop simultaneously (with dynamic ducking applied!)
-    voice_duck = 1.0 - 0.28
+    # 1. Worst-case active Cold Rain outdoors + Sarah shout + vocal-ducked 808 sub-drop simultaneously
+    voice_duck = 1.0 - 0.34
     sub_duck = 1.0 - 0.32
     low_d = voice_duck * sub_duck
     mix = (
@@ -582,10 +667,29 @@ def test_postmix_cold_rain_and_dark_mode_headroom_no_clipping():
         + take(AMB_DIR / 'rain_reflect.wav', 0.22 * voice_duck)
         + take(FOLEY_DIR / 'droplet04.wav', 0.48 * voice_duck)
         + take(VOICES_DIR / 'sarah_get_away.wav', 1.04)
-        + take(HORROR_DIR / 'stalker_sub0.wav', 0.96)
+        + take(HORROR_DIR / 'stalker_sub0.wav', 0.92 * (1.0 - 0.44))
     ) * (0.75 * OUTPUT_GAIN)
     pk = float(np.max(np.abs(mix)))
     assert pk < 0.96, f'Worst-case Cold Rain + Shout + Sub-drop bus clips: peak={pk:.3f}!'
+
+    # 2. Worst-case chaotic Dark Mode on Frozen Lake (lake_red_bed + redtree_space + sub + 4 mumbles + 3 monster breaths + shear + Sarah!)
+    vox_m = 1.0 - 0.36
+    dark_mix = (
+        take(HORROR_DIR / 'lake_red_bed.wav', 0.82 * (1.0 - 0.42))
+        + take(HORROR_DIR / 'redtree_space0.wav', 1.04 * 0.72 * (1.0 - 0.28))
+        + take(HORROR_DIR / 'redtree_sub_loop.wav', 0.68 * 0.62 * (1.0 - 0.46) * (1.0 - 0.35))
+        + take(HORROR_DIR / 'creature_mumble_rev0.wav', 0.62 * vox_m * 0.50)
+        + take(HORROR_DIR / 'creature_mumble_rev1.wav', 0.62 * vox_m * 0.45)
+        + take(HORROR_DIR / 'creature_mumble_rev2.wav', 0.62 * vox_m * 0.45)
+        + take(HORROR_DIR / 'monster_breath_loop0.wav', 0.82 * vox_m * 0.55)
+        + take(HORROR_DIR / 'monster_breath_loop1.wav', 0.82 * vox_m * 0.45)
+        + take(HORROR_DIR / 'scissor_shear0.wav', 0.84 * (1.0 - 0.25) * 0.55)
+        + take(HORROR_DIR / 'teeth_chatter_loop.wav', 0.78 * (1.0 - 0.30) * 0.55)
+        + take(VOICES_DIR / 'sarah_get_away.wav', 1.04)
+        + take(HORROR_DIR / 'stalker_sub0.wav', 0.92 * (1.0 - 0.44))
+    ) * (0.75 * OUTPUT_GAIN)
+    pk_dark = float(np.max(np.abs(dark_mix)))
+    assert pk_dark < 0.96, f'Worst-case Dark Mode Frozen Lake chaotic chorus clips: peak={pk_dark:.3f}!'
 
 
 def test_foley_slicer_detects_distinct_transients():
@@ -613,3 +717,171 @@ def test_walk_assist_and_winter_air():
         for storm in (0.0, 1.0):
             air = WinterAir.sample(40.0, gust, storm, 1440.0)
             assert all(0.0 <= v <= 1.0 for v in (air.crystals, air.fog, air.drift))
+
+
+def test_glb_animation_importer_roundtrip_and_euler_exactness(tmp_path):
+    """Verify synthetic Meshy/Mixamo .glb (LINEAR + CUBICSPLINE) bakes & plays on CharacterRig,
+    and analytical _euler_yxz matches Ry @ Rx @ Rz to < 1e-6."""
+    import json
+    import struct
+    import sys as _sys
+    _tools = str(ROOT / 'tools')
+    if _tools not in _sys.path:
+        _sys.path.insert(0, _tools)
+    import import_animations as imp
+    from char_anim import CharacterRig, load_baked_clips, _euler_yxz, _rot_x, _rot_y, _rot_z
+
+    # Exactness check for fast closed-form _euler_yxz
+    for rx, ry, rz in ((0.31, -0.74, 0.52), (-1.1, 0.0, 0.85), (0.0, 0.42, 0.0), (0.0, 0.0, 0.0)):
+        ref = _rot_y(ry) @ _rot_x(rx) @ _rot_z(rz)
+        got = _euler_yxz(rx=rx, ry=ry, rz=rz)
+        assert float(np.max(np.abs(got - ref))) < 1e-6
+
+    # Minimal valid binary .glb with 15 Mixamo bones + LINEAR & CUBICSPLINE samplers
+    names = [
+        'mixamorig:Hips', 'mixamorig:Spine', 'mixamorig:Spine2', 'mixamorig:Neck', 'mixamorig:Head',
+        'mixamorig:LeftArm', 'mixamorig:LeftForeArm', 'mixamorig:RightArm', 'mixamorig:RightForeArm',
+        'mixamorig:LeftUpLeg', 'mixamorig:LeftLeg', 'mixamorig:LeftFoot',
+        'mixamorig:RightUpLeg', 'mixamorig:RightLeg', 'mixamorig:RightFoot',
+    ]
+    nodes = [{'name': nm, 'translation': [0.0, 0.1, 0.0], 'rotation': [0.0, 0.0, 0.0, 1.0]} for nm in names]
+    times = np.array([0.0, 0.5, 1.0], dtype='<f4')
+    qx = lambda a: [math.sin(a * 0.5), 0.0, 0.0, math.cos(a * 0.5)]
+    leg_l = np.array([qx(0.35), qx(-0.35), qx(0.35)], dtype='<f4')
+    hips_t = np.array([[0.0, 0.95, 0.0], [0.0, 0.99, 0.3], [0.0, 0.95, 0.6]], dtype='<f4')
+    spine_cs = np.zeros((3, 3, 4), dtype='<f4')
+    for k, a in enumerate((0.10, -0.10, 0.10)):
+        spine_cs[k, 1] = qx(a)
+    spine_cs = spine_cs.reshape(-1, 4)
+    chunks = [times.tobytes(), leg_l.tobytes(), hips_t.tobytes(), spine_cs.tobytes()]
+    offs, cur = [], 0
+    for ch in chunks:
+        offs.append((cur, len(ch)))
+        cur += len(ch)
+    blob = b''.join(chunks) + b'\x00' * ((-cur) % 4)
+    gltf = {
+        'asset': {'version': '2.0'},
+        'nodes': nodes,
+        'buffers': [{'byteLength': len(blob)}],
+        'bufferViews': [{'buffer': 0, 'byteOffset': o, 'byteLength': l} for o, l in offs],
+        'accessors': [
+            {'bufferView': 0, 'componentType': 5126, 'count': 3, 'type': 'SCALAR'},
+            {'bufferView': 1, 'componentType': 5126, 'count': 3, 'type': 'VEC4'},
+            {'bufferView': 2, 'componentType': 5126, 'count': 3, 'type': 'VEC3'},
+            {'bufferView': 3, 'componentType': 5126, 'count': 9, 'type': 'VEC4'},
+        ],
+        'animations': [{
+            'name': 'Walk',
+            'samplers': [
+                {'input': 0, 'output': 1, 'interpolation': 'LINEAR'},
+                {'input': 0, 'output': 2, 'interpolation': 'LINEAR'},
+                {'input': 0, 'output': 3, 'interpolation': 'CUBICSPLINE'},
+            ],
+            'channels': [
+                {'sampler': 0, 'target': {'node': 9, 'path': 'rotation'}},
+                {'sampler': 1, 'target': {'node': 0, 'path': 'translation'}},
+                {'sampler': 2, 'target': {'node': 1, 'path': 'rotation'}},
+            ],
+        }],
+    }
+    jb = json.dumps(gltf).encode('utf-8')
+    jb += b' ' * ((-len(jb)) % 4)
+    total = 12 + 8 + len(jb) + 8 + len(blob)
+    glb = (
+        struct.pack('<4sII', b'glTF', 2, total)
+        + struct.pack('<I4s', len(jb), b'JSON') + jb
+        + struct.pack('<I4s', len(blob), b'BIN\x00') + blob
+    )
+    glb_p = tmp_path / 'monster_walk.glb'
+    out_p = tmp_path / 'anims' / 'monster_walk.npz'
+    glb_p.write_bytes(glb)
+    info = imp.bake_glb_animation(glb_p, out_p, fps=30)
+    assert info['frames'] == 30 and info['bones_mapped'] == 2
+    clips = load_baked_clips(out_p.parent)
+    assert 'monster_walk' in clips
+    z = np.load(ROOT / 'assets' / 'chars' / 'roam_monster.npz')
+    rig = CharacterRig(z['joints'], z['parents'], float(z['rest_arm_rad']), float(z['torso_half_w']), float(z['height']), clips=clips)
+    mats = rig.compute_skin_matrices(1.4, 1.0, 2.5, archetype='monster', head_shake=0.5, peek_lean=0.3)
+    assert mats.shape == (16, 4, 4) and np.isfinite(mats).all()
+
+
+def test_frozen_lake_dark_mode_ice_convergence_and_biome_model_variety():
+    """All 4 dwellers walk cleanly onto Frozen Lake ice in Dark Mode, and all 8 baked models appear across the 4 biomes."""
+    from roamers import RoamerDirector
+
+    sc = BiomeScatter()
+    rd = RoamerDirector(seed=777)
+    seen_models = set()
+    for b in range(4):
+        rd.reset_biome(b, scatter=sc)
+        assert len(rd.roamers) == 4
+        assert sum(1 for r in rd.roamers if r.archetype == 'scissors') == 1
+        seen_models.update(r.model_key for r in rd.roamers)
+    expected_all = {
+        'roam_killer1', 'roam_killer2', 'roam_killer3', 'roam_killer4',
+        'roam_monster', 'roam_monster2', 'roam_monster3', 'roam_scissors',
+    }
+    assert seen_models == expected_all, f'Unused baked models: {expected_all - seen_models}'
+
+    # Frozen Lake center Dark Mode convergence across black ice
+    rd.reset_biome(1, scatter=sc)
+    center = np.array([0.0, LAKE_LEVEL + 1.68, 0.0], dtype=float)
+    fwd = np.array([0.0, 0.0, 1.0], dtype=float)
+    gfn = lambda x, z: max(LAKE_LEVEL, float(biome_macro_height(x, z, 1)))
+    for _ in range(4500):
+        rd.update(1.0 / 60.0, center, 1, gfn, scatter=sc, dark_mode=True, player_forward=fwd)
+    for r in rd.roamers:
+        assert math.hypot(float(r.pos[0]), float(r.pos[2])) < 4.5
+        assert abs(float(r.pos[1]) - LAKE_LEVEL) < 0.2
+        assert np.isfinite(r.pos).all()
+
+
+def test_glsl_no_negative_base_pow_and_star_map_png():
+    """Guard against GLSL undefined pow(signed, 2.0) NaN bugs and verify lossless star-map.png."""
+    import re
+    import pygame
+    sh_dir = ROOT / 'shaders'
+    bad = []
+    pat = re.compile(r'\bpow\s*\(([^,]+),\s*2\.0?\s*\)')
+    for p in sorted(sh_dir.iterdir()):
+        if p.suffix in ('.glsl', '.vert', '.frag'):
+            for ln, line in enumerate(p.read_text(encoding='utf-8').splitlines(), 1):
+                code = line.split('//')[0]
+                if pat.search(code):
+                    bad.append(f'{p.name}:{ln}: {code.strip()}')
+    assert not bad, f'Unsafe pow(..., 2.0) in GLSL (use squaring instead): {bad}'
+
+    spng = ROOT / 'assets' / 'textures' / 'star-map.png'
+    assert spng.exists() and not (ROOT / 'assets' / 'textures' / 'star-map.npy').exists()
+    img = pygame.image.load(str(spng))
+    assert img.get_size() == (4096, 2048)
+
+
+def test_openal_roamer_loops_mute_pause_and_reset_lifecycle():
+    """Verify continuous 3D monster breathing + Scissor teeth-chatter loops mute, pause, and reset cleanly."""
+    from soundscape import WinterSoundscape
+    from roamers import RoamerDirector
+
+    ss = WinterSoundscape(ROOT, silent=False)
+    if not ss.al.enabled:
+        return
+    sc = BiomeScatter()
+    rd = RoamerDirector(seed=99)
+    rd.reset_biome(0, scatter=sc)
+    p0 = np.array([0.0, 2.0, 0.0], dtype=float)
+    for i, rm in enumerate(rd.roamers):
+        rm.pos[0] = 6.0 * math.cos(i * 1.57)
+        rm.pos[2] = 6.0 * math.sin(i * 1.57)
+    ss.update_roamers(rd.roamers, p0, dark_mode=True, active=True, muted=False)
+    assert sum(1 for b in ss.al_roamer_breath_srcs if b.is_playing()) == 4
+    assert ss.al_scissor_chatter_loop is not None and ss.al_scissor_chatter_loop.is_playing()
+    ss.update_roamers(rd.roamers, p0, dark_mode=True, active=True, muted=True)
+    assert sum(1 for b in ss.al_roamer_breath_srcs if b.is_playing()) == 0
+    assert not ss.al_scissor_chatter_loop.is_playing()
+    ss.update_roamers(rd.roamers, p0, dark_mode=True, active=True, muted=False)
+    ss.pause(True)
+    ss.pause(False)
+    ss.reset_biome()
+    assert sum(1 for b in ss.al_roamer_breath_srcs if b.is_playing()) == 0
+    assert not ss.al_scissor_chatter_loop.is_playing()
+    ss.close()

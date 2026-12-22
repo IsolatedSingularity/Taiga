@@ -2,6 +2,7 @@
 uniform mat4 lightVP;
 uniform float time, gust;
 uniform vec2 wind;
+uniform float redTreeShake, redTreeSink;
 
 in vec3 in_pos;
 in float in_sway;
@@ -25,5 +26,15 @@ void main(){
         lp.xz += swayOff * bend;
     }
     vec3 wp = instA.xyz + lp;
+    if(redTreeShake > 0.001){
+        float hMul = clamp(lp.y / 11.5, 0.12, 1.0);
+        float jx = sin(time * 89.0 + lp.y * 2.1) * 0.65 + cos(time * 143.0 - lp.y * 3.7) * 0.35;
+        float jz = cos(time * 97.0 - lp.y * 1.9) * 0.65 + sin(time * 131.0 + lp.y * 4.3) * 0.35;
+        wp.xz += vec2(jx, jz) * (0.095 * hMul * redTreeShake);
+    }
+    if(redTreeSink > 0.001){
+        float sEase = redTreeSink * redTreeSink * (3.0 - 2.0 * redTreeSink);
+        wp.y -= sEase * 14.8;
+    }
     gl_Position = lightVP * vec4(wp, 1.0);
 }

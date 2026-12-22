@@ -3,6 +3,7 @@ uniform mat4 viewProj;
 uniform vec3 camera;
 uniform float time, gust;
 uniform vec2 wind;
+uniform float redTreeShake, redTreeSink;
 
 // Per-vertex attributes
 in vec3 in_pos;
@@ -46,6 +47,18 @@ void main(){
     }
 
     vec3 wp = instA.xyz + lp;
+    // Red Tree uncanny anomalies: subtle violent high-frequency tremor & smooth ground-sink into snow!
+    if(redTreeShake > 0.001){
+        float hMul = clamp(lp.y / 11.5, 0.12, 1.0);
+        float jx = sin(time * 89.0 + lp.y * 2.1) * 0.65 + cos(time * 143.0 - lp.y * 3.7) * 0.35;
+        float jz = cos(time * 97.0 - lp.y * 1.9) * 0.65 + sin(time * 131.0 + lp.y * 4.3) * 0.35;
+        float jy = sin(time * 117.0) * 0.25;
+        wp += vec3(jx, jy, jz) * (0.095 * hMul * redTreeShake);
+    }
+    if(redTreeSink > 0.001){
+        float sEase = redTreeSink * redTreeSink * (3.0 - 2.0 * redTreeSink);
+        wp.y -= sEase * 14.8;
+    }
     vec3 rn = rotY * in_norm;
     // Account for per-instance rock/crag shear tilt in normal lighting
     vec3 wn = normalize(rn - vec3(instB.y, 0., instB.z) * rn.y);

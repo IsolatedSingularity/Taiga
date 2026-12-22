@@ -56,11 +56,17 @@ void main(){
     vec2 grainN = vec2(n2(p.xz * 1200.), n2(p.xz * 1200. + 137.)) - .5;
     vec3 n = normalize(vec3(-slope.x - grainN.x * .20 * detail, 1., -slope.y - grainN.y * .20 * detail));
 
-    // Steep alpine cliffs & high mountain ridges expose dark slate/granite rock
+    // Steep alpine cliffs & high mountain ridges expose dark slate/granite rock (crisper rime contrast on Alpine Ridge!)
     float steepness = 1. - n.y;
-    float rockMask = smoothstep(0.24, 0.44, steepness + smoothstep(35., 180., p.y) * 0.14);
+    float alpineBoost = (biomeId == 2 ? smoothstep(10., 36., p.y) * 0.09 : 0.0);
+    float rockMask = smoothstep(0.24, 0.44, steepness + smoothstep(35., 180., p.y) * 0.14 + alpineBoost);
     float rockNoise = n2(p.xz * 18. + p.y * 0.4);
-    vec3 rockAlbedo = mix(vec3(0.14, 0.16, 0.19), vec3(0.26, 0.27, 0.30), rockNoise);
+    vec3 rockAlbedo = mix(vec3(0.13, 0.15, 0.19), vec3(0.28, 0.30, 0.34), rockNoise);
+    if(biomeId == 2){
+        // Wind-scoured frosted rime edges along exposed alpine granite
+        float rime = smoothstep(0.55, 0.85, n.y) * smoothstep(0.42, 0.76, rockNoise);
+        rockAlbedo = mix(rockAlbedo, vec3(0.54, 0.60, 0.68), rime * 0.42);
+    }
 
     // Key directional light (Sun during day/twilight, Moon at night) + real shadow map + synced cloud shadows!
     vec3 keyDir = daylight > .1 ? sun : moonDir;
@@ -72,15 +78,22 @@ void main(){
     float ao = clamp(.92 + m.r * 1.45, .72, 1.);
     float horizonAO = clamp(1. - length(slope) * .28, .68, 1.);
 
-    // Physically inspired snow shading: luminous high albedo + cool glacial cyan-blue SSS in shadows
+    // Physically inspired snow shading: luminous high albedo + cool glacial cyan/cobalt SSS in Blue Hour shadows
+    float twiSnow = exp(-pow((asin(clamp(sun.y,-1.,1.))*57.2958 + 3.5) / 4.6, 2.));
     vec3 sunLit = sunlightColor() * ndlSun * shadow;
     vec3 moonLit = moonlightColor() * ndlMoon * shadow;
     vec3 amb = ambientSkyColor() * ao * horizonAO;
-    // Subsurface scatter warms grazing snow lightly and tints deep snow shadows cool ice-blue
-    vec3 snowAlbedo = mix(vec3(0.78, 0.88, 1.00), vec3(0.98, 0.96, 0.94), clamp(ndlSun * shadow + ndlMoon * shadow * 0.6, 0., 1.));
+    vec3 shadowSnowTint = mix(vec3(0.78, 0.88, 1.00), vec3(0.62, 0.76, 1.02), twiSnow * (1. - overcast * 0.75) * 0.65);
+    vec3 snowAlbedo = mix(shadowSnowTint, vec3(0.98, 0.96, 0.94), clamp(ndlSun * shadow + ndlMoon * shadow * 0.6, 0., 1.));
     vec3 surfAlbedo = mix(snowAlbedo, rockAlbedo, rockMask);
 
     vec3 col = surfAlbedo * (amb + sunLit + moonLit);
+    // Polar Night overhead emerald-violet aurora light bounce onto snow slopes!
+    float aurGround = auroraStrength * (1. - overcast * 0.90) * (1. - daylight) * (1. - redTreeDark);
+    if(aurGround > 0.01){
+        float aurWave = 0.75 + 0.25 * sin(p.x * 0.018 + p.z * 0.014 - time * 0.24);
+        col += surfAlbedo * mix(vec3(0.010, 0.048, 0.030), vec3(0.024, 0.020, 0.048), 0.25 * (1. - aurWave)) * max(n.y, 0.25) * ao * aurGround;
+    }
     // Warm forward subsurface scatter when looking toward low sun across snow crests
     float back = pow(max(dot(rd, sun), 0.), 9.) * (1. - rockMask);
     col += vec3(.22, .11, .045) * back * shadow * daylight * (1. - overcast * .85) * (.3 + ndlSun);
@@ -122,8 +135,10 @@ void main(){
                 float r = length(off);
                 float rad = tick * .30;
                 float w = .030 + tick * .02;
-                float ringA = exp(-pow((r - rad) / w, 2.));
-                float ringB = exp(-pow((r - max(0., tick - .22) * .26) / (w * .9), 2.)) * step(.22, tick) * .55;
+                float drA = (r - rad) / w;
+                float drB = (r - max(0., tick - .22) * .26) / (w * .9);
+                float ringA = exp(-drA * drA);
+                float ringB = exp(-drB * drB) * step(.22, tick) * .55;
                 float life = (1. - tick) * (1. - tick);
                 float on = step(.34, h21(cell + 11.3));
                 float rr = (ringA + ringB) * life * on;
@@ -167,9 +182,11 @@ void main(){
     // Unified aerial haze + local valley ice fog
     vec3 haze = computeHaze(rd);
     float fog = fogDensity(dist, camera.y - camGroundY, p.y - vMacroH);
-    // Add gentle distance haze for distant mountain ridges (alpenglow in Blue Hour!)
-    float peakGlow = smoothstep(55., 210., p.y) * exp(-pow((asin(clamp(sun.y,-1.,1.))*57.2958 + 3.2)/4.5, 2.)) * (1. - overcast);
-    col += vec3(.22, .085, .075) * peakGlow * max(dot(n, normalize(vec3(sun.x, 0.18, sun.z))), 0.15);
+    // Rich rose-gold alpenglow catching high mountain peaks & ridge crests during Blue Hour!
+    float pgT = (asin(clamp(sun.y,-1.,1.))*57.2958 + 3.2) / 4.8;
+    float peakGlow = smoothstep(38., 175., p.y) * exp(-pgT * pgT) * (1. - overcast * 0.88) * (1. - redTreeDark);
+    float sunFace = max(dot(n, normalize(vec3(sun.x, 0.20, sun.z))), 0.12);
+    col += mix(vec3(.34, .115, .135), vec3(.44, .185, .110), sunFace) * peakGlow * sunFace;
     col = mix(col, haze, fog);
 
     frag = vec4(col, 1.);

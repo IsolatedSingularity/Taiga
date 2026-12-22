@@ -4,7 +4,6 @@ Archived v8 brutalist concrete megastructures are preserved in Archive/monuments
 """
 from __future__ import annotations
 import math
-from dataclasses import dataclass
 import numpy as np
 from world import dune_height
 
@@ -162,12 +161,13 @@ def is_on_lake_dock(x: float, z: float, biome_id: int) -> bool:
     return 9.4 <= x <= 12.6 and -216.2 <= z <= -205.2
 
 
-# One uncanny crimson Red Tree placed somewhat close to each biome's spawn (~25..30 m off-axis)
+# One uncanny crimson Red Tree placed further out (~76..108 m from spawn) and partially obscured
+# by pines, coves, or alpine ridges so you discover it while exploring rather than on frame 1!
 RED_TREE_XZ = {
-    0: (-16.5, 4.5),     # Boreal Taiga: tucked off-left in the pine clearing
-    1: (22.0, -234.0),   # Frozen Lake: standing starkly on the snowy bank right past the wooden dock
-    2: (17.5, -21.0),    # Alpine Ridge: perched eerily on the rocky right flank of the ridge
-    3: (-17.5, 8.5),     # Timber Outpost: looming just off the left edge of the cabin clearing
+    0: (-48.0, 46.0),     # Boreal Taiga (~80m NW): half-hidden deep inside dense spruce groves
+    1: (96.0, -182.0),    # Frozen Lake (~102m E): tucked on a far snowy cove shore across the black ice
+    2: (54.0, 34.0),      # Alpine Ridge (~96m NE): perched behind a high rocky ridge shoulder
+    3: (-62.0, -44.0),    # Timber Outpost (~93m NW): deep in the dark woods far behind the cabin
 }
 
 

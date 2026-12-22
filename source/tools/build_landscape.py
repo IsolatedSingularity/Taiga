@@ -46,7 +46,8 @@ def main():
     np.save(ROOT/'assets'/'sky-photo.npy',rgba.astype('f2'))
     stars=np.fromfile(REF/'stars.raw',dtype='<f4').reshape(3,2048,4096)[[2,0,1]].transpose(1,2,0)
     assert np.isfinite(stars).all() and stars.max()>.5
-    np.save(ROOT/'assets'/'star-map.npy',stars.astype('f2'))
+    enc_stars=np.rint(np.clip(stars,0,1)**(1/2.2)*255).astype(np.uint8)
+    Image.fromarray(enc_stars,mode='RGB').save(ROOT/'assets'/'textures'/'star-map.png',optimize=True)
     Image.fromarray(np.uint8(np.clip(a/(a+.8),0,1)**(1/2.2)*255)).resize((1200,600)).save(REF/'sky-view.png')
     Image.fromarray(np.uint8(mask*255)).resize((1200,600)).save(REF/'cloud-matte.png')
     rng=np.random.default_rng(519)

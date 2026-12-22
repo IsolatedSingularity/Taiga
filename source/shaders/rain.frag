@@ -17,7 +17,8 @@ void main(){
     float tAlong = dropUV.y * 0.5 + 0.5; // 0 = upper tail, 1 = lower droplet head
     float fadeTail = smoothstep(0.0, 0.72, tAlong);
     float fadeTip = 1.0 - smoothstep(0.84, 1.0, tAlong);
-    float bead = 0.65 + 0.50 * exp(-pow((tAlong - 0.84) / 0.14, 2.0));
+    float bU = (tAlong - 0.84) / 0.14;
+    float bead = 0.65 + 0.50 * exp(-bU * bU);
     float shape = crossAA * fadeTail * fadeTip * bead;
 
     // Crisp translucent cold winter silver-slate (reads cleanly against dark pines AND grey sky without chalky white wash!)

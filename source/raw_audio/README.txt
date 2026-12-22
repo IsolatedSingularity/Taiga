@@ -9,6 +9,16 @@ Source field recordings used by source/tools/process_audio.py to generate runtim
     514495__metrostock99__incoherent-silly-mumbling.wav
       -> Wandering creature forward mumbling & dark-mode/stalker backward mumbling
          (source/assets/audio/horror/creature_mumble0..5.wav, creature_mumble_rev0..5.wav)
+    134930__ztrees1__eerie-ambient-bed-2.wav
+      -> Sub-heavy eerie ambient bed for Red / Dark Mode on Frozen Lake (horror/lake_red_bed.wav)
+    134931__ztrees1__monster-growl.wav
+      -> Probabilistic Red Mode trigger monster growl (horror/redmode_growl.wav; never played on Run card!)
+    134932__ztrees1__monster-breathing.wav
+      -> 4 seamless 3D mono raspy creature breathing loops (horror/monster_breath_loop0..3.wav)
+    140889__jgeralyn__scissors1-shears_home_jan2012.aiff
+      -> 5 3D mono metallic Scissor Creature blade-snap clips (horror/scissor_shear0..4.wav)
+    46284__dobroide__20080103teethchatter02faster.wav
+      -> Always-on Scissor teeth-chatter loop (horror/teeth_chatter_loop.wav) + 5 bursts (teeth_chatter0..4.wav)
 
   footsteps/
     883836__krapenitskiy__snow-steps.wav

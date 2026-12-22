@@ -46,7 +46,8 @@ float biomeMacroHeight(vec2 p,int b){
     }
     if(b==2){
         // Alpine Ridge: high sweeping wind-carved pass, dramatic side slopes and towering peaks.
-        float spine=exp(-pow((p.x-sin(p.y*.0055)*65.)/135.,2.));
+        float sp=(p.x-sin(p.y*.0055)*65.)/135.;
+        float spine=exp(-sp*sp);
         float passY=18.*spine+sin(p.y*.0045)*14.+cos(p.x*.0062)*11.;
         float crag=abs(valueNoise(p*.011+4.2)-.5)*2.;
         float valley=mix(-24.,0.,spine);

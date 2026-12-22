@@ -19,10 +19,12 @@ void main(){
         float rad = 0.12 + vAge * 0.84;
         float w = mix(0.095, 0.068, vHardness) + 0.032 * vAge;
         float life = (1.0 - vAge) * (1.0 - vAge);
-        float ring = exp(-pow((r - rad) / w, 2.0)) * life;
+        float dr1 = (r - rad) / w;
+        float ring = exp(-dr1 * dr1) * life;
         // Second trailing wave crest appears cleanly on pooled water / glacial ice / dock
         float rad2 = max(0.0, vAge - 0.22) * 0.60;
-        ring += 0.45 * vHardness * exp(-pow((r - rad2) / (w * 0.85), 2.0)) * step(0.22, vAge) * life;
+        float dr2 = (r - rad2) / (w * 0.85);
+        ring += 0.45 * vHardness * exp(-dr2 * dr2) * step(0.22, vAge) * life;
         a = ring * smoothstep(1.0, 0.76, r) * mix(0.30, 0.68, vHardness);
     } else {
         // Micro-spray crown: delicate tiny droplets arcing cleanly up & out (NO chalky candle-flame blob!)

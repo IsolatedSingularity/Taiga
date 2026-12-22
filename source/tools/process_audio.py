@@ -21,9 +21,21 @@ under source/assets/audio/ following Taiga's Heavy Bass & Real-Field-Recording d
      - foley/dense00..15.wav (16 grounded warm packed-snow footsteps)
   7. Cinema Heavy Sub-Bass / 808 Horror Cues (Zimmer / Little Nightmares philosophy):
      - horror/run_boom.wav (42-52 Hz Run card sub-drop)
-     - horror/stalker_sub0..2.wav (3 intricate 808 / bowed-sub dread drops for stalker eye-contact)
+     - horror/stalker_sub0..2.wav (3 intricate 808 / bowed-sub dread drops for stalker eye-contact, vocal-carved)
      - horror/redtree_sub_loop.wav (seamless brooding sub-bass pulse for Red Tree stare & Dark Mode)
-  8. Voice Lines (raw_audio/voices/):
+  8. New Creature & Frozen Lake Horror Recordings (raw_audio/creatures/134930, 134931, 134932, 140889, 46284):
+     - horror/lake_red_bed.wav (134930 eerie sub-heavy drone for Frozen Lake Red Mode)
+     - horror/redmode_growl.wav (134931 monster growl on probabilistic non-Run Red Mode trigger)
+     - horror/monster_breath0..5.wav (134932 6 3D mono raspy creature breathing cycles)
+     - horror/scissor_shear0..4.wav (140889 AIFF 5 crisp 3D mono metallic scissor shear snaps)
+     - horror/teeth_chatter0..4.wav (46284 5 unsettling 3D mono skeletal teeth-chatter bursts)
+  9. Holistic Biome Acoustic Foley (organic physical synthesis):
+     - ambience/hearth_fire.wav (Timber Outpost 3D crackling hearth fire loop)
+     - foley/cabin_creak0..3.wav (Timber Outpost sub-zero timber log settling creaks)
+     - foley/frost_crack0..5.wav (Boreal Taiga sub-zero pine sap frost-cracks)
+     - foley/ice_sing0..3.wav (Frozen Lake dispersive black-ice singing chirps)
+     - horror/ice_boom0..2.wav (Frozen Lake subterranean 36-72 Hz thermal ice-quake booms)
+ 10. Voice Lines (raw_audio/voices/):
      - horror/run_voice.wav + 10 Sarah protagonist dialogue clips (5 classic + 5 new Fish Audio).
 """
 from __future__ import annotations
@@ -378,8 +390,8 @@ def build_run_boom():
     print(f'  run_boom.wav: dur={len(stereo)/SR:.2f}s pk={np.max(np.abs(stereo)):.3f} rms={rms:.4f} drop_rms={peak_win_rms:.4f}')
 
 
-def _decode_mp3_pygame(path: Path) -> tuple[int, np.ndarray]:
-    """Decode any MP3 cleanly to float64 (N, 2) at 44.1 kHz using pygame.mixer (no external ffmpeg needed)."""
+def _decode_pygame(path: Path) -> tuple[int, np.ndarray]:
+    """Decode MP3/AIFF/OGG cleanly to float64 (N, 2) at 44.1 kHz using pygame.mixer (no external ffmpeg needed)."""
     os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
     os.environ.setdefault('PYGAME_HIDE_SUPPORT_PROMPT', '1')
     import pygame
@@ -391,6 +403,10 @@ def _decode_mp3_pygame(path: Path) -> tuple[int, np.ndarray]:
     if arr.ndim == 1:
         arr = np.column_stack([arr, arr])
     return SR, arr
+
+
+# Backwards-compatible alias
+_decode_mp3_pygame = _decode_pygame
 
 
 def _active_speech_rms(x: np.ndarray) -> float:
@@ -464,11 +480,34 @@ def process_voices():
         )
 
 
+def _apply_reverse_reverb(mono: np.ndarray, tail_s: float = 0.58, wet: float = 0.55) -> np.ndarray:
+    """Apply classic horror reverse-reverb: convolve forward audio with dark room tail, then reverse!
+
+    Produces unmistakable eerie backward-sucking pre-echo swells into every syllable.
+    """
+    n_ir = int(tail_s * SR)
+    rng = np.random.default_rng(514495)
+    t_ir = np.arange(n_ir, dtype=np.float64) / SR
+    ir = rng.standard_normal(n_ir) * np.exp(-t_ir / 0.16) * (1.0 - np.exp(-t_ir / 0.012))
+    # Dark cave coloration (140..2800 Hz) so the reverse swell feels ghostly, never hissy
+    sos_ir = butter(2, [140.0, 2800.0], btype='bandpass', fs=SR, output='sos')
+    ir = sosfiltfilt(sos_ir, ir)
+    ir /= (np.sqrt(np.sum(ir * ir)) + 1e-12)
+    # Fast FFT linear convolution
+    n_fft = 1 << int(np.ceil(np.log2(len(mono) + n_ir)))
+    conv = np.fft.irfft(np.fft.rfft(mono, n_fft) * np.fft.rfft(ir, n_fft), n_fft)[:len(mono) + n_ir // 2]
+    dry_pad = np.zeros_like(conv)
+    dry_pad[:len(mono)] = mono
+    mixed = dry_pad * (1.0 - wet * 0.35) + conv * wet
+    # Reverse AFTER adding reverb so the room tail swells BACKWARDS into every reversed voice onset!
+    return mixed[::-1].copy()
+
+
 def process_mumbling():
-    """Extract 6 forward and 6 true time-reversed backward mumble clips for wandering creatures."""
-    src_files = sorted((RAW / 'creatures').glob('*.wav'))
+    """Extract 6 forward and 6 eerie reverse-reverb backward mumble clips from 514495."""
+    src_files = sorted((RAW / 'creatures').glob('*514495*.wav'))
     if not src_files:
-        print('SKIP mumbling: no WAV in raw_audio/creatures/')
+        print('SKIP mumbling: no 514495 WAV in raw_audio/creatures/')
         return
     sr, raw = load_wav_float(src_files[0])
     x = to_44k(raw, sr)
@@ -488,15 +527,335 @@ def process_mumbling():
     out_dir = AUDIO / 'horror'
     for k, (a, b) in enumerate(spans):
         s0, s1 = int(a * SR), min(len(mono), int(b * SR))
-        seg = fade_edges(mono[s0:s1].copy(), fin_s=0.08, fout_s=0.14)
-        seg = norm_peak(seg, 0.78)
+        raw_seg = mono[s0:s1].copy()
+        seg = fade_edges(raw_seg, fin_s=0.08, fout_s=0.14)
+        seg = norm_peak(seg, 0.72)
         write_wav_16(out_dir / f'creature_mumble{k}.wav', seg)
 
-        # True backward speech: reverse the untouched vocal clip BEFORE micro-fading edges!
-        rev = fade_edges(mono[s0:s1][::-1].copy(), fin_s=0.08, fout_s=0.14)
+        # True eerie backward speech with reverse-reverb pre-echo swells (unmistakably reversed!)
+        rev_raw = _apply_reverse_reverb(raw_seg, tail_s=0.58, wet=0.62)
+        rev = fade_edges(rev_raw, fin_s=0.10, fout_s=0.14)
         rev = norm_peak(rev, 0.84)
         write_wav_16(out_dir / f'creature_mumble_rev{k}.wav', rev)
-        print(f'  creature_mumble[/_rev]{k}.wav [{a:5.1f}-{b:5.1f}s] dur={len(seg)/SR:.2f}s rms={np.sqrt(np.mean(seg**2)):.4f}')
+        print(f'  creature_mumble[/_rev]{k}.wav [{a:5.1f}-{b:5.1f}s] dur={len(rev)/SR:.2f}s rms={np.sqrt(np.mean(rev**2)):.4f}')
+
+
+def process_new_creature_horror():
+    """Process 5 user-supplied creature & lake horror recordings (134930, 134931, 134932, 140889, 46284)."""
+    cdir = RAW / 'creatures'
+    hdir = AUDIO / 'horror'
+    hdir.mkdir(parents=True, exist_ok=True)
+    sos_safe = butter(4, 28.0, btype='highpass', fs=SR, output='sos')
+
+    # 1. Frozen Lake Red Mode eerie ambient bed (134930 — 97.6% <150 Hz subterranean dread!)
+    f_bed = next(cdir.glob('*134930*.wav'), None)
+    if f_bed is not None:
+        sr, raw = load_wav_float(f_bed)
+        x = to_44k(raw, sr)
+        if x.shape[1] == 1:
+            x = np.column_stack([x[:, 0], x[:, 0]])
+        x = sosfiltfilt(sos_safe, x, axis=0)
+        # Trim faint 0.6s head/tail margins then wrap seamlessly into a ~43.5s click-free stereo drone
+        core = x[int(0.6 * SR):len(x) - int(0.6 * SR)].copy()
+        loop = seamless_loop_wrap(core, xf_s=3.2)
+        rms = float(np.sqrt(np.mean(loop ** 2))) + 1e-12
+        loop *= (0.145 / rms)
+        pk = float(np.max(np.abs(loop)))
+        if pk > 0.68:
+            loop *= (0.68 / pk)
+        write_wav_16(hdir / 'lake_red_bed.wav', loop, sr=SR)
+        seam = float(np.max(np.abs(loop[-1] - loop[0])))
+        print(f'  horror/lake_red_bed.wav (134930): dur={len(loop)/SR:.2f}s ch=2 rms={np.sqrt(np.mean(loop**2)):.4f} pk={np.max(np.abs(loop)):.3f} seam={seam:.5f}')
+
+    # 2. Probabilistic Red Mode monster growl (134931 — never played on Run-card triggers!)
+    f_growl = next(cdir.glob('*134931*.wav'), None)
+    if f_growl is not None:
+        sr, raw = load_wav_float(f_growl)
+        x = to_44k(raw, sr)
+        if x.shape[1] == 1:
+            x = np.column_stack([x[:, 0], x[:, 0]])
+        x = sosfiltfilt(sos_safe, x, axis=0)
+        x = fade_edges(x, fin_s=0.012, fout_s=0.14)
+        x = norm_peak(x, 0.82)
+        write_wav_16(hdir / 'redmode_growl.wav', x, sr=SR)
+        print(f'  horror/redmode_growl.wav (134931): dur={len(x)/SR:.2f}s ch=2 rms={np.sqrt(np.mean(x**2)):.4f} pk={np.max(np.abs(x)):.3f}')
+
+    # 3. 4 seamless continuous 3D mono monster breathing loops (134932 -> primary creature signature!)
+    f_br = next(cdir.glob('*134932*.wav'), None)
+    if f_br is not None:
+        sr, raw = load_wav_float(f_br)
+        x = to_44k(raw, sr)
+        mono = hpf(x.mean(axis=1), 38.0, order=2)
+
+        # 4 distinct seamless continuous 3D mono breathing loops across the 95s recording (ZERO silent gaps!)
+        loop_spans = (
+            (3.2, 23.8),
+            (21.2, 44.8),
+            (46.0, 68.5),
+            (66.0, 91.5),
+        )
+        for k, (a, b) in enumerate(loop_spans):
+            s0, s1 = int(a * SR), min(len(mono), int(b * SR))
+            seg = mono[s0:s1].copy()
+            lp_b = seamless_loop_wrap(soft_tame_spikes(seg, 5.0), xf_s=1.8)
+            rms_b = float(np.sqrt(np.mean(lp_b ** 2))) + 1e-12
+            lp_b *= (0.21 / rms_b)
+            pk_b = float(np.max(np.abs(lp_b)))
+            if pk_b > 0.82:
+                lp_b *= (0.82 / pk_b)
+            write_wav_16(hdir / f'monster_breath_loop{k}.wav', lp_b, sr=SR)
+            seam_b = float(np.max(np.abs(lp_b[-1] - lp_b[0])))
+            print(f'  horror/monster_breath_loop{k}.wav [{a:4.1f}-{b:4.1f}s] dur={len(lp_b)/SR:.2f}s rms={np.sqrt(np.mean(lp_b**2)):.4f} pk={np.max(np.abs(lp_b)):.3f} seam={seam_b:.5f}')
+
+    # 4. Crisp 3D mono metallic Scissor Creature shear snaps (140889 AIFF -> scissor_shear0..4.wav)
+    f_sh = next(cdir.glob('*140889*'), None)
+    if f_sh is not None:
+        sr, raw = _decode_pygame(f_sh)
+        x = to_44k(raw, sr)
+        mono = hpf(x.mean(axis=1), 175.0, order=2)
+        # 4 tight crisp metallic snaps synced to blade-close + 1 eerie slide-open-then-snap
+        shear_spans = (
+            (0.98, 1.38),
+            (2.63, 3.02),
+            (4.08, 4.48),
+            (0.52, 0.82),
+            (3.56, 4.48),
+        )
+        for k, (a, b) in enumerate(shear_spans):
+            s0, s1 = int(a * SR), min(len(mono), int(b * SR))
+            seg = fade_edges(mono[s0:s1].copy(), fin_s=0.012, fout_s=0.055)
+            seg = norm_peak(seg, 0.66 if k < 3 else 0.60)
+            write_wav_16(hdir / f'scissor_shear{k}.wav', seg, sr=SR)
+            print(f'  horror/scissor_shear{k}.wav  [{a:5.2f}-{b:5.2f}s] dur={len(seg)/SR:.2f}s rms={np.sqrt(np.mean(seg**2)):.4f} pk={np.max(np.abs(seg)):.3f}')
+
+    # 5. Unsettling 3D mono skeletal teeth-chattering bursts + ALWAYS-ON continuous loop for Scissor (46284)
+    f_tc = next(cdir.glob('*46284*.wav'), None)
+    if f_tc is not None:
+        sr, raw = load_wav_float(f_tc)
+        x = to_44k(raw, sr)
+        mono = hpf(x.mean(axis=1), 165.0, order=2)
+        chatter_spans = (
+            (0.36, 2.72),
+            (8.64, 10.86),
+            (10.82, 12.28),
+            (12.22, 13.86),
+            (1.86, 3.56),
+        )
+        active_segs = []
+        for k, (a, b) in enumerate(chatter_spans):
+            s0, s1 = int(a * SR), min(len(mono), int(b * SR))
+            seg = soft_tame_spikes(mono[s0:s1].copy(), 4.8)
+            seg = fade_edges(seg, fin_s=0.045, fout_s=0.11)
+            seg = norm_peak(seg, 0.64)
+            write_wav_16(hdir / f'teeth_chatter{k}.wav', seg, sr=SR)
+            active_segs.append(seg)
+            print(f'  horror/teeth_chatter{k}.wav  [{a:5.2f}-{b:5.2f}s] dur={len(seg)/SR:.2f}s rms={np.sqrt(np.mean(seg**2)):.4f} pk={np.max(np.abs(seg)):.3f}')
+
+        # Stitch active skeletal teeth-chatter bursts with tiny 0.08s crossfades -> relentless continuous 3D Scissor loop!
+        xf = int(0.10 * SR)
+        order = [active_segs[2], active_segs[3], active_segs[1], active_segs[0], active_segs[4]]
+        stitched = order[0].copy()
+        for nxt in order[1:]:
+            t_xf = np.linspace(0.0, 1.0, xf)
+            blend = stitched[-xf:] * np.cos(t_xf * np.pi * 0.5) + nxt[:xf] * np.sin(t_xf * np.pi * 0.5)
+            stitched = np.concatenate([stitched[:-xf], blend, nxt[xf:]])
+        tc_loop = seamless_loop_wrap(stitched, xf_s=0.22)
+        rms_tc = float(np.sqrt(np.mean(tc_loop ** 2))) + 1e-12
+        tc_loop *= (0.145 / rms_tc)
+        pk_tc = float(np.max(np.abs(tc_loop)))
+        if pk_tc > 0.72:
+            tc_loop *= (0.72 / pk_tc)
+        write_wav_16(hdir / 'teeth_chatter_loop.wav', tc_loop, sr=SR)
+        print(f'  horror/teeth_chatter_loop.wav: dur={len(tc_loop)/SR:.2f}s rms={np.sqrt(np.mean(tc_loop**2)):.4f} pk={np.max(np.abs(tc_loop)):.3f}')
+
+
+def build_biome_atmosphere_audio():
+    """Synthesize grounded, organic 3D biome cues: hearth fire, cabin timber creaks, frost cracks, singing ice & ice booms."""
+    amb_out = AUDIO / 'ambience'
+    fol_out = AUDIO / 'foley'
+    hor_out = AUDIO / 'horror'
+    rng = np.random.default_rng(20261221)
+    sos_safe = butter(4, 28.0, btype='highpass', fs=SR, output='sos')
+
+    def _bp(sig: np.ndarray, lo: float, hi: float, order: int = 2) -> np.ndarray:
+        sos = butter(order, [max(25.0, lo), min(hi, SR * 0.44)], btype='bandpass', fs=SR, output='sos')
+        return sosfiltfilt(sos, sig, axis=0)
+
+    # 1. Timber Outpost 3D hearth campfire loop (ambience/hearth_fire.wav — mono 18s seamless)
+    dur_h = 18.0
+    n_h = int((dur_h + 2.5) * SR)
+    t_h = np.arange(n_h, dtype=np.float64) / SR
+    # Warm low flame convection rumble (48..230 Hz) with slow organic flicker
+    flicker = 0.72 + 0.16 * np.sin(2.0 * np.pi * 0.43 * t_h) + 0.12 * np.sin(2.0 * np.pi * 1.17 * t_h + 1.1)
+    rumble = _bp(rng.standard_normal(n_h), 48.0, 225.0, order=2) * flicker
+    rumble /= (np.std(rumble) + 1e-12)
+    hiss = _bp(rng.standard_normal(n_h), 520.0, 2400.0, order=2) * (0.65 + 0.35 * np.sin(2.0 * np.pi * 0.71 * t_h + 0.4))
+    hiss /= (np.std(hiss) + 1e-12)
+    # Organic resin pops & crackling cedar sparks
+    crackles = np.zeros(n_h, dtype=np.float64)
+    for _ in range(185):
+        pos = int(rng.integers(int(0.1 * SR), n_h - int(0.05 * SR)))
+        ln = int(rng.uniform(0.0025, 0.014) * SR)
+        tt = np.arange(ln, dtype=np.float64) / SR
+        tau = rng.uniform(0.0009, 0.0036)
+        amp = float(rng.uniform(0.18, 1.0) ** 1.7)
+        burst = rng.standard_normal(ln) * np.exp(-tt / tau) * amp
+        crackles[pos:pos + ln] += burst
+    crackle_hi = _bp(crackles, 1200.0, 6800.0, order=2)
+    crackle_hi /= (np.max(np.abs(crackle_hi)) + 1e-12)
+    crackle_mid = _bp(crackles, 320.0, 1200.0, order=2)
+    crackle_mid /= (np.max(np.abs(crackle_mid)) + 1e-12)
+    hearth_raw = rumble * 0.24 + hiss * 0.055 + crackle_hi * 0.48 + crackle_mid * 0.18
+    hearth_raw = sosfiltfilt(sos_safe, hearth_raw)
+    hearth = seamless_loop_wrap(hearth_raw, xf_s=2.5)
+    hearth = norm_peak(soft_tame_spikes(hearth, 5.4), 0.42)
+    write_wav_16(amb_out / 'hearth_fire.wav', hearth, sr=SR)
+    print(f'  ambience/hearth_fire.wav: dur={len(hearth)/SR:.2f}s ch=1 rms={np.sqrt(np.mean(hearth**2)):.4f} pk={np.max(np.abs(hearth)):.3f}')
+
+    # 2. Timber Outpost dry log-cabin thermal stress creaks (foley/cabin_creak0..3.wav — mono 3D)
+    for k in range(4):
+        dur = float(rng.uniform(1.45, 2.25))
+        n = int(dur * SR)
+        t = np.arange(n, dtype=np.float64) / SR
+        slips = np.zeros(n, dtype=np.float64)
+        pos_s = 0.09
+        rate_s = float(rng.uniform(0.024, 0.048))
+        while pos_s < dur - 0.26:
+            st = int(pos_s * SR)
+            ln = int(rng.uniform(0.003, 0.009) * SR)
+            if st + ln < n:
+                tt = np.arange(ln, dtype=np.float64) / SR
+                slips[st:st + ln] += rng.standard_normal(ln) * np.exp(-tt / 0.0021) * rng.uniform(0.35, 1.0)
+            pos_s += rate_s * float(rng.uniform(0.65, 1.50))
+            rate_s *= float(rng.uniform(0.95, 1.07))
+        f0 = float(rng.uniform(155.0, 265.0))
+        wood = (
+            _bp(slips, f0 * 0.80, f0 * 1.32, order=2) * 0.82
+            + _bp(slips, f0 * 2.05, f0 * 3.10, order=2) * 0.46
+            + _bp(slips, 820.0, 2400.0, order=2) * 0.20
+        )
+        env = np.sin(np.pi * np.clip(t / dur, 0.0, 1.0)) ** 0.72
+        creak = fade_edges(wood * env, fin_s=0.04, fout_s=0.14)
+        creak = norm_peak(creak, 0.34)
+        write_wav_16(fol_out / f'cabin_creak{k}.wav', creak, sr=SR)
+    print('  foley/cabin_creak0..3.wav: generated 4 3D mono sub-zero log cabin creaks')
+
+    # 3. Boreal Taiga sub-zero pine-trunk frost-cracks (foley/frost_crack0..5.wav — mono 3D)
+    # Real exploding-sap cryoseism wood split: crisp dry timber snap + hollow trunk knock + cold forest tail
+    for k in range(6):
+        dur = float(rng.uniform(0.65, 0.98))
+        n = int(dur * SR)
+        t = np.arange(n, dtype=np.float64) / SR
+        split = np.zeros(n, dtype=np.float64)
+        # Primary explosive bark/sap fracture + 2-4 tiny splinter echoes within 35 ms
+        hit0 = int(0.018 * SR)
+        for m in range(int(rng.integers(3, 6))):
+            st = hit0 + (0 if m == 0 else int(rng.uniform(0.004, 0.036) * SR))
+            ln = int(rng.uniform(0.003, 0.011) * SR)
+            if st + ln < n:
+                tt = np.arange(ln, dtype=np.float64) / SR
+                amp = 1.0 if m == 0 else float(rng.uniform(0.22, 0.58))
+                split[st:st + ln] += rng.standard_normal(ln) * np.exp(-tt / rng.uniform(0.0012, 0.0032)) * amp
+        # Resonant frozen spruce trunk body (220..680 Hz) + dry brittle splinter (1500..5600 Hz)
+        f_tr = float(rng.uniform(230.0, 420.0))
+        body = _bp(split, f_tr * 0.72, f_tr * 1.48, order=2) * 0.85
+        snap = _bp(split, 1450.0, 5600.0, order=2) * 0.78
+        # Subtle cold forest early-reflection tail (dry woody echo fading over 260 ms)
+        tail_noise = _bp(rng.standard_normal(n), 280.0, 2200.0, order=2)
+        dt_t = np.maximum(0.0, t - 0.022)
+        tail = tail_noise * np.exp(-dt_t / float(rng.uniform(0.11, 0.17))) * (t > 0.020) * 0.055
+        crack = fade_edges(body + snap + tail, fin_s=0.003, fout_s=0.14)
+        crack = norm_peak(crack, float(rng.uniform(0.46, 0.56)))
+        write_wav_16(fol_out / f'frost_crack{k}.wav', crack, sr=SR)
+    print('  foley/frost_crack0..5.wav: generated 6 3D mono sub-zero boreal pine frost-cracks')
+
+    # 4. Frozen Lake dispersive "singing ice" (foley/ice_sing0..3.wav — mono 3D)
+    # Multi-path flexural dispersion across floating black ice: scattered brittle crystal fractures
+    # + shimmering resonant glassy downward trails (zero single-sine laser effect!).
+    for k in range(4):
+        dur = float(3.4 + k * 0.45)
+        n = int(dur * SR)
+        t = np.arange(n, dtype=np.float64) / SR
+        # Underlying brittle ice fracture propagation across the frozen sheet
+        frac = np.zeros(n, dtype=np.float64)
+        for m in range(36):
+            st = int(rng.uniform(0.03, 0.72) * SR)
+            ln = int(rng.uniform(0.0012, 0.0065) * SR)
+            if st + ln < n:
+                tt = np.arange(ln, dtype=np.float64) / SR
+                amp = float(rng.uniform(0.20, 1.0) ** 1.5) * np.exp(-st / (0.38 * SR))
+                frac[st:st + ln] += rng.standard_normal(ln) * np.exp(-tt / 0.0018) * amp
+        brittle = _bp(frac, 1100.0, 6200.0, order=2) * 0.52
+
+        # Multi-mode dispersive ice-plate shimmer (7 staggered, gently detuned glassy flexural waves)
+        shimmer = np.zeros(n, dtype=np.float64)
+        for m in range(7):
+            t_off = float(0.04 + m * rng.uniform(0.025, 0.065))
+            tr = np.maximum(0.0, t - t_off)
+            f_start = float(rng.uniform(950.0, 2400.0) * (0.85 + 0.08 * k))
+            f_end = float(rng.uniform(135.0, 340.0))
+            tau_f = float(rng.uniform(0.065, 0.145))
+            f_inst = f_end + (f_start - f_end) * np.exp(-tr / tau_f)
+            # Subtle narrowband noise FM so it sounds organically woody/glassy instead of synthetic!
+            fm = _bp(rng.standard_normal(n), 15.0, 110.0, order=2)
+            fm /= (np.std(fm) + 1e-12)
+            ph = 2.0 * np.pi * np.cumsum(f_inst + fm * 14.0) / SR
+            env_m = (1.0 - np.exp(-tr / 0.015)) * np.exp(-tr / float(rng.uniform(0.28, 0.68))) * (t >= t_off)
+            shimmer += np.sin(ph) * env_m * float(rng.uniform(0.14, 0.34))
+
+        # Deep floating-plate groan under the ice sheet (38..115 Hz broadband)
+        groan = _bp(rng.standard_normal(n), 38.0, 115.0, order=2)
+        groan /= (np.std(groan) + 1e-12)
+        groan *= np.exp(-((t - 0.58) / 0.58) ** 2) * 0.28
+
+        sig = np.tanh((shimmer * 0.58 + brittle * 0.65 + groan) * 1.15)
+        sig = sosfiltfilt(sos_safe, sig)
+        sig = fade_edges(sig, fin_s=0.012, fout_s=0.35)
+        sig = norm_peak(sig, 0.36)
+        write_wav_16(fol_out / f'ice_sing{k}.wav', sig, sr=SR)
+    print('  foley/ice_sing0..3.wav: generated 4 3D mono dispersive frozen-lake singing-ice chirps')
+
+    # 5. Frozen Lake subterranean thermal ice-quake booms (horror/ice_boom0..2.wav — mono 3D heavy bass!)
+    # Authentic rolling subterranean thunder under thick black ice (filtered broadband pressure wave, zero kick-sine!).
+    for k in range(3):
+        dur = float(3.8 + k * 0.55)
+        n = int(dur * SR)
+        t = np.arange(n, dtype=np.float64) / SR
+        # Broadband subterranean pressure roll (34..88 Hz) + secondary distant basin echo (+0.52s)
+        raw_r = rng.standard_normal(n)
+        roll_lo = _bp(raw_r, 34.0, 82.0, order=3)
+        roll_lo /= (np.std(roll_lo) + 1e-12)
+        roll_mid = _bp(rng.standard_normal(n), 78.0, 185.0, order=2)
+        roll_mid /= (np.std(roll_mid) + 1e-12)
+
+        t_hit = 0.06
+        dt1 = np.maximum(0.0, t - t_hit)
+        att1 = 0.5 - 0.5 * np.cos(np.pi * np.clip(dt1 / 0.035, 0.0, 1.0))
+        env1 = att1 * np.exp(-dt1 / (0.85 + k * 0.16)) * (t >= t_hit)
+        dt2 = np.maximum(0.0, t - (0.58 + k * 0.12))
+        env2 = (1.0 - np.exp(-dt2 / 0.09)) * np.exp(-dt2 / 1.15) * (t >= (0.58 + k * 0.12)) * 0.55
+
+        # Subtle deep resonant plate thrum anchored around 44-52 Hz (broadband-modulated, zero drum chirp)
+        plate = _bp(rng.standard_normal(n), 41.0 + k * 3.0, 56.0 + k * 4.0, order=3)
+        plate /= (np.std(plate) + 1e-12)
+
+        # Distant brittle ice-sheet fracture crack running across the surface ahead of the boom
+        cr_exc = np.zeros(n, dtype=np.float64)
+        for m in range(28):
+            st = int(rng.uniform(0.02, 0.45) * SR)
+            ln = int(rng.uniform(0.001, 0.005) * SR)
+            if st + ln < n:
+                cr_exc[st:st + ln] += rng.standard_normal(ln) * float(rng.uniform(0.2, 1.0) ** 1.4)
+        cr = _bp(cr_exc, 750.0, 3400.0, order=2)
+        cr /= (np.max(np.abs(cr)) + 1e-12)
+
+        boom = (roll_lo * 0.62 + plate * 0.48) * (env1 + env2) + roll_mid * env1 * 0.22 + cr * 0.14
+        boom = np.tanh(boom * 1.18) / np.tanh(1.18)
+        boom = sosfiltfilt(sos_safe, boom)
+        boom = fade_edges(boom, fin_s=0.010, fout_s=0.30)
+        boom = norm_peak(boom, 0.64)
+        write_wav_16(hor_out / f'ice_boom{k}.wav', boom, sr=SR)
+    print('  horror/ice_boom0..2.wav: generated 3 3D mono subterranean heavy-bass frozen-lake booms')
 
 
 def process_rain_horror():
@@ -817,7 +1176,9 @@ def build_heavy_bass_cues():
     """
     hdir = AUDIO / 'horror'
     sos_safe = butter(4, 28.0, btype='highpass', fs=SR, output='sos')
-    sos_air = butter(2, [155.0, 520.0], btype='bandpass', fs=SR, output='sos')
+    # Vocal-safe low air resonance (125..295 Hz): keeps heavy bass cavernous while leaving Sarah's 350-3000 Hz clear!
+    sos_air = butter(2, [125.0, 295.0], btype='bandpass', fs=SR, output='sos')
+    sos_vox_lp = butter(2, 240.0, btype='lowpass', fs=SR, output='sos')
 
     # 3 distinct stalker eye-contact / dread sub-drops (stalker_sub0..2.wav)
     configs = (
@@ -876,11 +1237,12 @@ def build_heavy_bass_cues():
             ) * env
             sub = np.tanh(sub * 1.38) / np.tanh(1.38)
 
-        # Dark cavernous stereo air resonance (>155 Hz only so sub stays 100% phase-locked mono!)
+        # Dark cavernous stereo air resonance (125..295 Hz only -> sub stays phase-locked mono, Sarah's voice stays clear!)
         air = sosfiltfilt(sos_air, rng.standard_normal((n, 2)), axis=0)
         air /= (np.max(np.abs(air)) + 1e-12)
-        air_env = np.exp(-np.maximum(0.0, t - rev_s) / 1.40) * 0.11
-        stereo = np.column_stack([sub, sub]) + air * air_env[:, None]
+        air_env = np.exp(-np.maximum(0.0, t - rev_s) / 1.40) * 0.085
+        sub_clean = sosfiltfilt(sos_vox_lp, sub)
+        stereo = np.column_stack([sub_clean, sub_clean]) + air * air_env[:, None]
         stereo = sosfiltfilt(sos_safe, stereo, axis=0)
         stereo = fade_edges(stereo, fin_s=0.008, fout_s=0.22)
         stereo = norm_peak(stereo, 0.78)  # -2.16 dBFS safe ceiling
@@ -901,21 +1263,23 @@ def build_heavy_bass_cues():
     sub_l = (np.sin(ph1) * 0.80 + np.sin(ph_f + 0.3) * 0.16 + np.sin(ph2 + 0.15) * 0.22) * pulse
     sub_l = np.tanh(sub_l * 1.28) / np.tanh(1.28)
 
-    # Subtle intricate dark stereo sub-texture (155..380 Hz wrapped seamlessly)
+    # Subtle intricate dark stereo sub-texture (130..275 Hz wrapped seamlessly — leaves Sarah's vocal formants untouched!)
     rng_l = np.random.default_rng(99317)
     raw_tex = rng_l.standard_normal((n_l + SR * 2, 2))
-    sos_dark = butter(2, [155.0, 380.0], btype='bandpass', fs=SR, output='sos')
+    sos_dark = butter(2, [130.0, 275.0], btype='bandpass', fs=SR, output='sos')
     tex = sosfiltfilt(sos_dark, raw_tex, axis=0)
     tex = seamless_loop_wrap(tex, xf_s=2.0)[:n_l]
     tex /= (np.max(np.abs(tex)) + 1e-12)
-    tex *= 0.075 * (0.65 + 0.35 * np.sin(2.0 * np.pi * (3.0 / dur_l) * t_l))[:, None]
+    tex *= 0.062 * (0.65 + 0.35 * np.sin(2.0 * np.pi * (3.0 / dur_l) * t_l))[:, None]
 
     loop_st = np.column_stack([sub_l, sub_l]) + tex
-    # Exact periodic FFT 28 Hz driver-protection HPF -> ZERO boundary click (seam ~ 0.0005)!
+    # Exact periodic FFT 28 Hz driver-protection HPF + gentle 260 Hz vocal-clearing LPF -> ZERO boundary click!
     fr_l = np.fft.rfftfreq(n_l, 1.0 / SR)
     hp_per = np.where(fr_l > 0.0, 1.0 / np.sqrt(1.0 + (28.0 / np.maximum(fr_l, 1e-3)) ** 8), 0.0)
+    lp_per = 1.0 / np.sqrt(1.0 + (fr_l / 260.0) ** 4)
+    tf_per = hp_per * lp_per
     loop_st = np.column_stack([
-        np.fft.irfft(np.fft.rfft(loop_st[:, c]) * hp_per, n=n_l) for c in range(2)
+        np.fft.irfft(np.fft.rfft(loop_st[:, c]) * tf_per, n=n_l) for c in range(2)
     ])
     loop_st -= np.mean(loop_st, axis=0, keepdims=True)
     rms_l = float(np.sqrt(np.mean(loop_st ** 2))) + 1e-12
@@ -944,10 +1308,14 @@ def main():
     print('7. Building Zimmer / Little Nightmares heavy sub-bass & 808 horror cues...')
     build_run_boom()
     build_heavy_bass_cues()
-    print('8. Decoding woman RUN warning & all 10 Sarah protagonist voice lines...')
+    print('8. Processing 5 new creature & Frozen Lake Red Mode horror recordings...')
+    process_new_creature_horror()
+    print('9. Building organic biome acoustic foley (hearth, cabin creaks, frost cracks, singing ice, ice booms)...')
+    build_biome_atmosphere_audio()
+    print('10. Decoding woman RUN warning & all 10 Sarah protagonist voice lines...')
     process_voices()
     if '--refix-redtree' in sys.argv:
-        print('9. Refixing Red Tree space-horror tracks...')
+        print('11. Refixing Red Tree space-horror tracks...')
         fix_redtree_space_tracks()
     print('Done!')
 

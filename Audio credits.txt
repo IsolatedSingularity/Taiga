@@ -29,8 +29,15 @@ via source/tools/process_audio.py.
     * juskiddink       — "Rainfall on hat 2" (Freesound #114521, CC-BY — https://freesound.org/s/114521/)
     * designerschoice  — Nicholas A. Judy / TDC "RainWood" (Freesound #810692, Royalty-Free)
     * BeeProductive    — "rain dripping.wav" (Freesound #384927, CC0; distant rain_far/rain_reflect stems)
-- Wandering & Dark-Mode Backward Creature Mumbling (horror/creature_mumble0..5, creature_mumble_rev0..5):
-    * metrostock99     — "Incoherent Silly Mumbling" (Freesound #514495, CC0)
+- Wandering & Dark-Mode Backward Creature Mumbling, Monster Breathing, Scissor Shears, Teeth Chatter & Lake Red Bed:
+    * metrostock99     — "Incoherent Silly Mumbling" (Freesound #514495, CC0) — horror/creature_mumble0..5, creature_mumble_rev0..5
+    * ztrees1          — "Eerie Ambient Bed 2" (Freesound #134930, CC-BY — https://freesound.org/s/134930/) — horror/lake_red_bed.wav
+    * ztrees1          — "Monster Growl" (Freesound #134931, CC-BY — https://freesound.org/s/134931/) — horror/redmode_growl.wav
+    * ztrees1          — "Monster Breathing" (Freesound #134932, CC-BY — https://freesound.org/s/134932/) — horror/monster_breath_loop0..3.wav
+    * jgeralyn         — "scissors1-shears_home_jan2012.aiff" (Freesound #140889, CC-BY — https://freesound.org/s/140889/) — horror/scissor_shear0..4.wav
+    * dobroide         — "20080103.teeth.chatter.02.faster.wav" (Freesound #46284, CC-BY 4.0 — https://freesound.org/s/46284/) — horror/teeth_chatter_loop.wav, teeth_chatter0..4.wav
+- Biome Atmospheric Foley & Sub-Zero Physics Cues (ambience/hearth_fire.wav, foley/cabin_creak0..3.wav, foley/frost_crack0..5.wav, foley/ice_sing0..3.wav, horror/ice_boom0..2.wav):
+    * Procedural physical-acoustics synthesis (dispersive ice flexural waves, sub-zero sap frost-cracks, timber log stress creaks, campfire embers, subterranean thermal ice booms) via source/tools/process_audio.py
 - Atmospheric Winter Horror / Unease & Red Tree Space Tracks (horror/horror_void, horror_radio, horror_swell0..2, redtree_space0..1):
     * bernhoftbret     — "Space Flight 9 / 17 / 18" (Freesound #825827, #872168, #887406, CC0)
 - Winter Forest Wind, Howling Storm & Cabin Window Draft (ambience/air_mono.wav, powder_mono.wav, gust_sweep.wav, storm_howl.wav, window_wind.wav):

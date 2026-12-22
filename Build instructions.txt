@@ -1,35 +1,32 @@
-SNOW v8 BUILD AND VERIFICATION
+SNOW / TAIGA — BUILD AND VERIFICATION
 
-Use an existing Python 3.12 environment satisfying source/requirements-build.txt.
-No dependency was installed or upgraded for this revision. Verified environment:
-C:\Users\hunkb\Documents\Codex\2026-10-26\there-s-a-folder-on-my-3\work\venv\Scripts\python.exe
+Use Python 3.12+ satisfying source/requirements-build.txt (local venv: .\work\venv\Scripts\python.exe).
+SciPy, Pillow (PIL), matplotlib, pandas, and tkinter are offline-only and excluded from the runtime executable.
 
-From source, run:
-  .\build.ps1 -Python C:\path\to\python.exe
+1. BUILD STAGED EXECUTABLE (from Taiga root):
+   powershell -NoProfile -ExecutionPolicy Bypass -File source\build.ps1 -Python .\work\venv\Scripts\python.exe
 
-The staged binary is ../work/build-v8/dist/Snow.exe. Test and verify it before
-copying over ../Snow.exe. Normal launches use the Windows temporary folder for unpacking. During
-verification, set TEMP and TMP to ../work/temp so all agent output stays in
-Taiga. The EXE and launcher retain normal portability.
+   Staged output: work\build\dist\Snow.exe
+   Verify the staged binary before copying over root Snow.exe. During verification, keep
+   TEMP and TMP inside work\temp so all temporary unpack files stay inside Taiga.
 
-Current checks, from source:
-  python -m pytest -q -p no:cacheprovider --basetemp ../work/test-temp
-  python qa_v8.py
-  python qa_audio_v8.py
-  python gpu_model_qa.py
-  python package_qa.py ../work/build-v8/dist/Snow.exe validation/v8/package.json
+2. AUTOMATED TEST & PACKAGE INTEGRITY SUITE (from Taiga root):
+   .\work\venv\Scripts\python.exe -m pytest source\tests -v
+   .\work\venv\Scripts\python.exe source\tests\package_qa.py work\build\dist\Snow.exe work\temp\package_qa.json
 
-All current render and audio checks use hidden windows and silent SDL output.
-qa_audio_v8 reads actual SDL postmix PCM and checks the conservative constructive
-peak bound against 0.95. It does not establish subjective headphone quality.
+   package_qa.py cryptographically verifies (SHA-256) that every runtime Python bytecode module,
+   every GLSL shader, every runtime asset under source\assets\, and OpenAL32.dll embedded in
+   Snow.exe matches source\ byte-for-byte.
 
-Bounded executable check:
-  Snow.exe --hidden --silent --smoke 30 --tour --state 3 --report report.json
-Use absolute --report/--capture paths inside Taiga when launching elsewhere.
---event-script injects native events; --settings isolates test preferences.
+3. BOUNDED EXECUTABLE SMOKE TEST (from Taiga root):
+   $env:TEMP = "$PWD\work\temp"; $env:TMP = "$PWD\work\temp"
+   Start-Process -FilePath .\work\build\dist\Snow.exe -ArgumentList "--hidden --silent --smoke 25 --tour --state 4 --biome 0 --report `"$PWD\work\temp\smoke.json`"" -Wait -PassThru
 
-Baked assets ship. build_v8_audio.py regenerates the original new audio bank
-with seed 819510 using the already-present NumPy/SciPy environment. SciPy is
-excluded from the runtime executable. Other original asset generators and
-credits remain. Concrete map source/checksums: assets/concrete-provenance.json.
-The game has no runtime network dependency and uses no Minecraft mod code.
+   Use --event-script to inject native events and --settings to isolate test preferences.
+
+4. OFFLINE ASSET PIPELINES (run from Taiga root when updating raw source files):
+   Audio remastering:      .\work\venv\Scripts\python.exe source\tools\process_audio.py
+   Meshy/Mixamo .glb anim: .\work\venv\Scripts\python.exe source\tools\import_animations.py
+   PSX character rigging:  .\work\venv\Scripts\python.exe source\tools\import_psx_chars.py
+
+The game runs 100% locally with zero runtime network dependencies.

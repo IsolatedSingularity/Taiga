@@ -23,22 +23,24 @@ vec3 sunlightColor(){
     float warmth = 1. - smoothstep(0.0, 0.14, sun.y);
     vec3 direct = mix(vec3(3.15, 2.55, 2.05), vec3(3.05, 1.65, 0.85), warmth);
     float vis = smoothstep(-0.018, 0.032, sun.y);
-    return direct * vis * (1. - overcast * 0.84) * (1. - rain * 0.45) * pow(1.0 - redTreeDark, 2.4);
+    return direct * vis * (1. - overcast * 0.84) * (1. - rain * 0.45) * pow(max(1.0 - redTreeDark, 0.0), 2.4);
 }
 
 vec3 moonlightColor(){
     float nightVis = (1. - daylight) * (1. - overcast * 0.85);
-    return vec3(0.24, 0.34, 0.54) * nightVis * pow(1.0 - redTreeDark, 2.4);
+    return vec3(0.24, 0.34, 0.54) * nightVis * pow(max(1.0 - redTreeDark, 0.0), 2.4);
 }
 
 vec3 ambientSkyColor(){
-    float twi = exp(-pow((asin(clamp(sun.y,-1.,1.))*57.2958 + 3.5) / 4.2, 2.));
+    float twiArg = (asin(clamp(sun.y,-1.,1.))*57.2958 + 3.5) / 4.2;
+    float twi = exp(-twiArg * twiArg);
     vec3 clearDay = vec3(0.14, 0.22, 0.36);
-    vec3 twilightCol = vec3(0.055, 0.095, 0.195);
+    vec3 twilightCol = vec3(0.062, 0.108, 0.235);
     vec3 clearNight = vec3(0.022, 0.038, 0.075);
-    vec3 base = mix(clearNight, clearDay, daylight) + twilightCol * twi * 0.65;
-    // Subtle natural emerald sky bounce onto snow & ice during Polar Night aurora
-    base += vec3(0.006, 0.024, 0.016) * auroraStrength * (1. - overcast * 0.90) * (1. - daylight);
+    vec3 base = mix(clearNight, clearDay, daylight) + twilightCol * twi * 0.72;
+    // Authentic emerald-violet sky bounce onto snow & mirror-black ice during Polar Night aurora
+    float aurVis = auroraStrength * (1. - overcast * 0.90) * (1. - daylight);
+    base += vec3(0.012, 0.044, 0.032) * aurVis;
     vec3 brightOvercast = vec3(0.36, 0.41, 0.47) * (0.28 + 0.72 * daylight);
     vec3 rainOvercast = vec3(0.14, 0.18, 0.22) * (0.35 + 0.65 * daylight);
     vec3 whiteoutAmb = vec3(0.54, 0.59, 0.65);
@@ -58,7 +60,8 @@ vec3 starfieldColor(vec3 rd){
     rd = rd * cos(angle) + cross(axis, rd) * sin(angle) + axis * dot(axis, rd) * (1. - cos(angle));
     rd = mat3(.866, 0., .5,  0., 1., 0.,  -.5, 0., .866) * rd;
     vec3 stars = textureLod(starMap, panoUV(rd), 0.).rgb;
-    return pow(stars, vec3(1.32)) * .75 * smoothstep(.01, .22, rd.y);
+    // star-map.png is gamma-2.2 encoded RGB8: 2.2 * 1.32 = 2.904 matches exact linear star contrast with zero extra ALU!
+    return pow(max(stars, vec3(0.0)), vec3(2.904)) * .75 * smoothstep(.01, .22, rd.y);
 }
 
 // ---- Photorealistic Zero-Line Continuous Analytical 3D Aurora Borealis ----
@@ -160,7 +163,8 @@ vec3 _evalRibbonSeg(
     spec = mix(spec, colCrimson, smoothstep(0.42, 0.72, u));
     spec = mix(spec, colViolet, smoothstep(0.70, 0.98, u));
 
-    float pinkFringe = exp(-pow((u - 0.055) / 0.042, 2.0)) * smoothstep(0.28, 0.92, coreD);
+    float pfU = (u - 0.055) / 0.042;
+    float pinkFringe = exp(-pfU * pfU) * smoothstep(0.28, 0.92, coreD);
     spec += vec3(1.05, 0.18, 0.46) * pinkFringe * 0.85;
 
     // Red Tree Stare Anomaly: shifts Aurora Borealis into an unmistakably RED yet richly
@@ -180,7 +184,7 @@ vec3 _evalRibbonSeg(
         bloodSpec = mix(bloodSpec, bloodVoid, smoothstep(0.80, 0.99, u));
 
         // Subtle glowing amber-crimson shimmer along the energetic lower ribbon fold
-        float emberEdge = exp(-pow((u - 0.055) / 0.042, 2.0)) * smoothstep(0.24, 0.88, coreD);
+        float emberEdge = exp(-pfU * pfU) * smoothstep(0.24, 0.88, coreD);
         bloodSpec += vec3(0.85, 0.22, 0.12) * emberEdge * 0.45;
 
         spec = mix(spec, bloodSpec * 0.96, smoothstep(0.0, 0.85, redTreeDark));
@@ -280,13 +284,22 @@ vec3 skyBaseColorEx(vec3 rd, bool disks, int auroraSteps){
     vec3 coord = vec3(sqrt(h), az * .5 + .5, clamp((elevation + 18.) / 24., 0., 1.));
     coord = coord * vec3(95./96., 47./48., 39./40.) + vec3(.5/96., .5/48., .5/40.);
     vec3 col = texture(atmosphere, coord).rgb * .68;
-    float twilight = exp(-pow((elevation + 3.8) / 4.8, 2.));
-    col += vec3(.014, .028, .068) * daylight + vec3(.026, .032, .078) * twilight;
+    float twiU = (elevation + 3.8) / 4.8;
+    float twilight = exp(-twiU * twiU);
+    col += vec3(.014, .028, .068) * daylight + vec3(.026, .036, .092) * twilight;
     col += vec3(.0025, .0055, .015) * (1. - daylight) * (1. + 1.5 * exp(-h * 7.));
-    float arch = exp(-pow((h - (.075 + max(-sun.y, 0.) * .75)) / .062, 2.));
-    col += vec3(.095, .026, .048) * arch * twilight * (0.35 + 0.65 * pow(max(-az, 0.), 1.5));
-    float sunsetGlow = exp(-h * 9.5) * pow(max(az, 0.), 2.2) * twilight;
-    col += vec3(.24, .095, .055) * sunsetGlow;
+    // Authentic Blue Hour optics: deep indigo Earth's Shadow hugging opposite horizon beneath a rose-pink Belt of Venus!
+    float antiSun = pow(max(-az, 0.), 1.35);
+    float shadowTop = 0.050 + max(-sun.y, 0.) * 0.58;
+    float earthShadow = (1. - smoothstep(shadowTop * 0.65, shadowTop * 1.45, h)) * twilight * (0.28 + 0.72 * antiSun);
+    col = mix(col, col * vec3(0.46, 0.56, 0.86) + vec3(0.008, 0.016, 0.044), clamp(earthShadow * 0.82, 0., 0.82));
+    float beltCenter = shadowTop + 0.056;
+    float beltU = (h - beltCenter) / 0.058;
+    float belt = exp(-beltU * beltU);
+    col += vec3(.28, .092, .148) * belt * twilight * (0.30 + 0.70 * antiSun);
+    float azPos = max(az, 0.);
+    float sunsetGlow = exp(-h * 8.5) * azPos * azPos * twilight;
+    col += vec3(.32, .118, .064) * sunsetGlow;
     if(disks){
         if(starlight > .001) col += starfieldColor(rd) * starlight;
         if(auroraStrength > .01) col += auroraBorealisEx(rd, auroraSteps);
@@ -298,13 +311,17 @@ vec3 skyBaseColorEx(vec3 rd, bool disks, int auroraSteps){
             col += vec3(.24, .11, .042) * exp(-d * 32.) * visible;
             float angular = acos(clamp(dot(rd, sun), -1., 1.));
             float iceOpt = haloStrength * (.65 + .35 * sin(time * .008 + .4)) * (1. - gust * .55);
-            float ring = exp(-pow((angular - .384) / .014, 2.));
+            float ringU = (angular - .384) / .014;
+            float ring = exp(-ringU * ringU);
             col += vec3(.065, .048, .034) * ring * iceOpt * visible;
             float horizAng = acos(clamp(dot(rdXZ, sunXZ), -1., 1.));
-            float parhelia = exp(-pow((horizAng - .384) / .022, 2.)) * exp(-pow((rd.y - sun.y) / .026, 2.));
+            float phU = (horizAng - .384) / .022;
+            float phV = (rd.y - sun.y) / .026;
+            float parhelia = exp(-phU * phU) * exp(-phV * phV);
             vec3 dogTint = mix(vec3(.24, .12, .05), vec3(.14, .17, .24), smoothstep(.37, .405, horizAng));
             col += dogTint * parhelia * iceOpt * visible * 1.3;
-            float pillar = exp(-pow(horizAng / .014, 2.)) * exp(-abs(rd.y - sun.y) * 14.);
+            float pilU = horizAng / .014;
+            float pillar = exp(-pilU * pilU) * exp(-abs(rd.y - sun.y) * 14.);
             col += vec3(.085, .034, .012) * pillar * iceOpt * visible;
         }
         float md = length(rd - moonDir);
@@ -322,7 +339,8 @@ vec3 skyBaseColorEx(vec3 rd, bool disks, int auroraSteps){
         col += vec3(.012, .018, .034) * exp(-md * 11.) * (1. - daylight) * moonVis;
         if(haloStrength > .05 && daylight < .5){
             float mAng = acos(clamp(dot(rd, moonDir), -1., 1.));
-            float mRing = exp(-pow((mAng - .384) / .016, 2.));
+            float mRingU = (mAng - .384) / .016;
+            float mRing = exp(-mRingU * mRingU);
             col += vec3(.018, .026, .042) * mRing * haloStrength * (1. - daylight) * moonVis;
         }
     }

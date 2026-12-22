@@ -19,8 +19,8 @@ WINTER WEATHER CONDITIONS (18-second continuous morphs)
   T                    Cycle weather conditions.
 
 CONTROLS
-  Tab / Esc            Free mouse to click selector / return to walking
-  Ctrl                 Minimize left UI to a compact corner pill / expand
+  Tab / Esc            Expand / collapse bottom-left translucent glass HUD & free mouse
+  Ctrl                 Toggle compact corner pill / expanded HUD panel
   Click landscape      Return to walking
   WASD                 Walk
   Space                Jump
@@ -30,6 +30,7 @@ CONTROLS
   M / P                Mute all audio / toggle optional distant piano
   B                    Camera sway on/off
   F2                   Integer retro pixel grid: 2x2 (default) / 1x1 / 3x3
+  F3                   Internal render scale: 100% (default) / 50% / 75%
   F4                   Ordered Bayer dithering (constant)
   F11                  Window / fullscreen
   F12                  Save UI-free photograph in Screenshots beside Snow.exe
@@ -39,12 +40,13 @@ PROJECT STRUCTURE (source/)
   source/*.py              Core runtime engine (snow, char_anim, roamers, unease, soundscape, ...)
   source/shaders/          All GLSL vertex/fragment/include shaders
   source/assets/audio/     Organized runtime audio: ambience/, foley/, horror/, music/, voices/
-  source/assets/chars/     15-bone GPU-skinned characters (player_goth + 8 roamers incl. Scissor creature)
+  source/assets/chars/     15-bone GPU-skinned characters (player_goth + 8 models, 4 active per biome; optional anims/*.npz)
   source/assets/textures/  Baked textures, high-res Pocket-style wordmarks (Taiga / Run), and atmosphere LUTs
   source/assets/fonts/     Instrument Sans UI font
-  source/raw_audio/        Source CC0 field recordings & voices (breath/, creatures/, rain/, voices/)
-  source/tools/            Offline asset & audio processing pipelines (process_audio.py, import_psx_chars.py, ...)
-  source/tests/            Pytest regression suite and package verification
+  source/raw_audio/        Source CC0 field recordings & voices (breath/, creatures/, footsteps/, rain/, wind/, voices/)
+  source/raw_animations/   Drop Meshy.ai Animate / Mixamo .glb clips here and run source/tools/import_animations.py
+  source/tools/            Offline asset, audio, and animation pipelines (process_audio.py, import_psx_chars.py, import_animations.py, ...)
+  source/tests/            Pytest regression suite and frozen-binary SHA-256 package verifier (package_qa.py)
 
 ARCHIVED MONUMENTAL ARCHITECTURE
   The v8 brutalist concrete complex, shaders, concrete maps and structural audio

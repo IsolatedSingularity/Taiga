@@ -53,6 +53,7 @@ class UneaseDirector:
         self.red_tree_near = 0.0
         self.red_tree_active = False
         self.red_tree_track = self.rng.randint(0, 1)
+        self.red_tree_periph = False
         self.next_creature = 0.0
         self.run_card_triggered = False
 
@@ -81,10 +82,22 @@ class UneaseDirector:
         self.red_tree_dark = 0.0
         self.red_tree_near = 0.0
         self.red_tree_active = False
+        self.red_tree_periph = False
         self.next_creature = 0.0
         self.run_card_triggered = False
 
-    def update(self, dt: float, pos: np.ndarray, forward: np.ndarray, speed: float, biome_id: int, cycle, daylight: float, paused: bool = False):
+    def update(
+        self,
+        dt: float,
+        pos: np.ndarray,
+        forward: np.ndarray,
+        speed: float,
+        biome_id: int,
+        cycle,
+        daylight: float,
+        paused: bool = False,
+        stalker_active_near: bool = False,
+    ):
         """Advance all subtle unease systems. Returns dict of optional one-shot audio/UI triggers."""
         events = {'phantom_step': None, 'horror_swell': None, 'creature': None, 'run_card': False}
         if dt <= 0.0:
@@ -120,7 +133,9 @@ class UneaseDirector:
         f3_n = float(np.linalg.norm(f3))
         if f3_n > 1e-5:
             f3 = f3 / f3_n
-        staring_red = (not paused) and (rt_dist < 78.0) and (float(np.dot(to_rt / max(rt_dist, 1e-4), f3)) > 0.90)
+        rt_dot = float(np.dot(to_rt / max(rt_dist, 1e-4), f3))
+        self.red_tree_periph = (not paused) and (rt_dist < 58.0) and (0.48 <= rt_dot <= 0.90)
+        staring_red = (not paused) and (rt_dist < 78.0) and (rt_dot > 0.90)
         if staring_red:
             self.red_tree_stare = min(5.0, self.red_tree_stare + dt)
             self.red_tree_away = 0.0
@@ -248,13 +263,14 @@ class UneaseDirector:
             self.still_time += dt
             if self.was_walking and 1.35 <= self.still_time <= 2.4 and self.age >= self.next_phantom_step:
                 self.was_walking = False
-                # Place 11..14 m directly behind left or right ear in 3D HRTF!
-                back_ang = math.atan2(-fx, -fz) + self.rng.choice((-1.0, 1.0)) * self.rng.uniform(0.32, 0.65)
-                d_step = self.rng.uniform(11.0, 14.5)
-                px = float(p[0]) + math.sin(back_ang) * d_step
-                pz = float(p[2]) + math.cos(back_ang) * d_step
-                events['phantom_step'] = np.array([px, float(p[1]) - 1.5, pz], dtype=float)
-                self.next_phantom_step = self.age + self.rng.uniform(68.0, 130.0)
+                if not stalker_active_near:
+                    # Place 11..14 m directly behind left or right ear in 3D HRTF!
+                    back_ang = math.atan2(-fx, -fz) + self.rng.choice((-1.0, 1.0)) * self.rng.uniform(0.32, 0.65)
+                    d_step = self.rng.uniform(11.0, 14.5)
+                    px = float(p[0]) + math.sin(back_ang) * d_step
+                    pz = float(p[2]) + math.cos(back_ang) * d_step
+                    events['phantom_step'] = np.array([px, float(p[1]) - 1.5, pz], dtype=float)
+                    self.next_phantom_step = self.age + self.rng.uniform(68.0, 130.0)
 
         # ---- 5. Subtle Timber Outpost Lantern Unease Flicker + Distant Passing Swell ----
         if biome_id == 3 and mood > 0.30:

@@ -46,12 +46,14 @@ def read_audio(path):
 
 def test_wind_seams_are_no_louder_than_normal_sample_changes():
     for path in [
-        AMB_DIR / 'air.wav',
-        AMB_DIR / 'powder.wav',
+        AMB_DIR / 'storm_howl.wav',
+        AMB_DIR / 'window_wind.wav',
+        AMB_DIR / 'rain_hood.wav',
         AMB_DIR / 'aurora_hollow.wav',
         AMB_DIR / 'rain_horror.wav',
         HORROR_DIR / 'redtree_space0.wav',
         HORROR_DIR / 'redtree_space1.wav',
+        HORROR_DIR / 'redtree_sub_loop.wav',
     ]:
         a = read_audio(path)
         seam = np.abs(a[-1] - a[0]).max()

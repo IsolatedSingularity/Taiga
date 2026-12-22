@@ -86,11 +86,12 @@ void main(){
     if(rain > 0.01 && dist < 45.){
         vec2 cell = floor(p.xz * 3.5);
         vec2 jit = vec2(h21(cell + 1.7), h21(cell + 8.3)) - .5;
-        vec2 off = fract(p.xz * 3.5) - .5 - jit * .55;
+        // Ring radius stays under the nearest cell edge (.5 - jitter) so it never clips into square seams.
+        vec2 off = fract(p.xz * 3.5) - .5 - jit * .36;
         float tick = fract(time * 2.1 + h21(cell));
-        float ring = exp(-pow((length(off) - tick * .38) / .018, 2.));
-        float splash = ring * (1. - tick) * step(.62, h21(cell + 13.));
-        col += vec3(.14, .20, .26) * splash * rain * (1. - driftPatch) * detail;
+        float ring = exp(-pow((length(off) - tick * .30) / (.03 + tick * .02), 2.));
+        float splash = ring * (1. - tick) * (1. - tick) * step(.42, h21(cell + 13.));
+        col += vec3(.20, .27, .34) * splash * rain * (1. - driftPatch) * detail;
     }
 
     // Unified aerial haze + ice fog

@@ -51,8 +51,14 @@ void main(){
         // Pure thick snow blanket (Timber Outpost roof)
         baseCol = vec3(0.92, 0.95, 1.0);
     } else {
-        // Uncanny Red Tree crimson needles (snow refuses to cling!)
-        baseCol = vColor * (0.82 + 0.36 * tex);
+        // Multi-shade uncanny Red Tree needles: rich dark oxblood/wine shadows -> deep garnet -> arterial crimson tips!
+        float clump = n2(p.xz * 7.5 + p.y * 5.2);
+        float mottle = clamp(tex * 0.55 + fine * 0.25 + clump * 0.20, 0.0, 1.0);
+        float underShade = smoothstep(-0.35, 0.55, n.y);
+        // Hue shifts between bruised dark-burgundy shadows and richer blood-crimson highlights
+        vec3 darkOx = vColor * vec3(0.40, 0.28, 0.46);
+        vec3 vividCrim = vColor * vec3(1.22, 0.94, 0.88);
+        baseCol = mix(darkOx, vividCrim, smoothstep(0.18, 0.86, mottle * 0.72 + underShade * 0.28));
     }
 
     // Snow accumulation clinging to upward-facing tree boughs, boulders (NEVER on the Red Tree mat >= 4.5!)
@@ -106,9 +112,15 @@ void main(){
 
     // Dynamic warm amber lantern illumination + glowing campfire hearth bounce + player pale-green vision aura!
     col += albedo * (lanternContribution(p, n) + playerGreenAura(p, n));
-    // Red Tree keeps a faint eerie blood-red ember presence looming at the edge of pitch darkness
+    // Red Tree keeps deep dark-oxblood contrast in daylight/rain (never flat washed-out salmon!)
+    // while looming with an eerie multi-tone blood-crimson presence in pitch darkness
     if(vMat > 4.5){
-        col += vec3(0.26, 0.015, 0.020) * (0.18 + 0.75 * redTreeDark);
+        float rtRim = pow(1.0 - max(dot(n, -rd), 0.0), 2.5);
+        float rtVein = smoothstep(0.28, 0.82, tex * 0.6 + fine * 0.4);
+        // Subtle natural saturation lift scaled by albedo so dark shadows STAY dark burgundy/oxblood!
+        col += albedo * vec3(0.26, 0.015, 0.022) * (0.30 + 0.70 * rtVein) * (1.0 - redTreeDark * 0.5);
+        // Ominous deep blood-crimson dark-mode loom (stronger on rim & outer tips, preserving inner shadow depth)
+        col += (albedo * 0.85 + vec3(0.14, 0.008, 0.012) * rtRim) * vec3(1.35, 0.14, 0.18) * redTreeDark * (0.35 + 0.65 * rtVein);
     }
     if(biomeId == 3 && redTreeDark < 0.95){
         vec3 hearthPos = vec3(0.0, groundY + 0.52, 3.35);

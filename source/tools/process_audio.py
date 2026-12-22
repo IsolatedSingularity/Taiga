@@ -1,27 +1,30 @@
 """Unified, full-bandwidth audio processor for Taiga.
 
-Processes user-supplied raw recordings in source/raw_audio/ and TEMP/ into runtime assets
-under source/assets/audio/ with strict full-range fidelity:
+Processes user-supplied raw recordings in source/raw_audio/ into runtime assets
+under source/assets/audio/ following Taiga's Heavy Bass & Real-Field-Recording design:
   1. Breath (raw_audio/breath/492147...):
-     Raw, UNMASKED human inhales & exhales using clean in-phase mid + stereo air
-     (NO spectral gating / NO muffled mask effect!), gentle 65 Hz wind rumble cut only,
-     plus pitch-preserving WSOLA 1.55x fast-breath variants (breath_fast_in/out0..2.wav)
-     for tense Dark Mode convergence with ZERO chipmunk pitch shift!
+     Raw, UNMASKED human inhales & exhales + WSOLA 1.55x fast-breath variants.
   2. Creature Mumbling (raw_audio/creatures/514495...):
-     6 forward 3D mono phrases (creature_mumble0..5.wav) for neutral wandering
-     creatures + 6 true time-reversed backward phrases (creature_mumble_rev0..5.wav)
-     for Red Tree dark-mode converging/staring creatures.
+     6 forward 3D mono phrases + 6 true time-reversed backward phrases.
   3. Cold Rain + Dark Forest Horror Ambience (raw_audio/rain/609035...):
-     FULL 154.3s duration, exact ITU-R BS.775-3 linear 5.1 -> stereo downmix,
-     ZERO EQ, ZERO filtering, ZERO dynamic compression/limiting, single linear
-     peak scalar so 100% of the full frequency & dynamic range is preserved!
-  4. Deep Sub-Bass Run Drop (horror/run_boom.wav):
-     Headphone-safe visceral 42-52 Hz cinema sub-drop with warm 90-150 Hz harmonics,
-     mono sub below 150 Hz, strict 28 Hz 4th-order Butterworth driver-protection HPF,
-     and controlled -2.2 dBFS peak headroom.
-  5. Voice Lines (TEMP/fearful-woman... + TEMP/Sarah-*.mp3):
-     Full 8.39s woman's "RUN" warning (horror/run_voice.wav) layered over run_boom.wav,
-     plus 5 natural loudness-matched whispered Sarah encounter reactions in voices/.
+     FULL 154.3s duration, exact ITU-R BS.775-3 linear 5.1 -> stereo downmix.
+  4. Real Field-Recorded Rain Beds & 3D Water Droplets (raw_audio/rain/413854, 114521, 810692):
+     - ambience/rain.wav (413854 freezing rain on snow-covered leaves, HPF cleaned)
+     - ambience/rain_roof.wav (810692 heavy rain on wood roof/dock)
+     - ambience/rain_hood.wav (114521 intimate close rain-on-hood stereo texture)
+     - foley/droplet00..11.wav (12 REAL field-recorded droplet impacts, zero synthetic hang-drum!)
+  5. Real Winter Storm Howl & Window Draft Winds (raw_audio/wind/505999, 69512):
+     - ambience/storm_howl.wav (505999 deep sub-heavy howling winter storm stereo loop)
+     - ambience/window_wind.wav (69512 haunting cabin window/ridge whistling wind stereo loop)
+  6. Real Crunchy Snow Footsteps for Stalkers & Deep Snow (raw_audio/footsteps/883836):
+     - foley/roamer_step00..11.wav (12 mono 3D HRTF stalker snow footsteps)
+     - foley/dense00..15.wav (16 grounded warm packed-snow footsteps)
+  7. Cinema Heavy Sub-Bass / 808 Horror Cues (Zimmer / Little Nightmares philosophy):
+     - horror/run_boom.wav (42-52 Hz Run card sub-drop)
+     - horror/stalker_sub0..2.wav (3 intricate 808 / bowed-sub dread drops for stalker eye-contact)
+     - horror/redtree_sub_loop.wav (seamless brooding sub-bass pulse for Red Tree stare & Dark Mode)
+  8. Voice Lines (raw_audio/voices/):
+     - horror/run_voice.wav + 10 Sarah protagonist dialogue clips (5 classic + 5 new Fish Audio).
 """
 from __future__ import annotations
 from math import gcd
@@ -94,6 +97,101 @@ def write_wav_16(path: Path, x: np.ndarray, sr: int = SR):
 def hpf(x: np.ndarray, hz: float, order: int = 2) -> np.ndarray:
     sos = butter(order, hz, btype='highpass', fs=SR, output='sos')
     return sosfiltfilt(sos, x, axis=0)
+
+
+def lpf(x: np.ndarray, hz: float, order: int = 2) -> np.ndarray:
+    sos = butter(order, min(hz, SR * 0.45), btype='lowpass', fs=SR, output='sos')
+    return sosfiltfilt(sos, x, axis=0)
+
+
+def seamless_loop_wrap(x: np.ndarray, xf_s: float = 1.8) -> np.ndarray:
+    """Create a click-free equal-power crossfaded loop while keeping internal audio untouched."""
+    xf = min(int(xf_s * SR), len(x) // 4)
+    n_body = len(x) - xf
+    body = x[:n_body].copy()
+    tail = x[n_body:].copy()
+    t = np.linspace(0.0, 1.0, xf)
+    w_in = np.sin(t * np.pi * 0.5)
+    w_out = np.cos(t * np.pi * 0.5)
+    if body.ndim == 2:
+        body[:xf] = body[:xf] * w_in[:, None] + tail * w_out[:, None]
+        body -= np.mean(body, axis=0, keepdims=True)
+    else:
+        body[:xf] = body[:xf] * w_in + tail * w_out
+        body -= np.mean(body)
+    return body
+
+
+def _pick_best_rms_window(x: np.ndarray, dur_s: float, quantile: float = 0.85) -> np.ndarray:
+    """Pick a sustained rich energy window (avoiding quiet starts/ends) of length dur_s."""
+    n = int(dur_s * SR)
+    if len(x) <= n:
+        return x.copy()
+    step = SR * 2
+    scores = []
+    for s0 in range(0, len(x) - n + 1, step):
+        seg = x[s0:s0 + n]
+        scores.append((float(np.sqrt(np.mean(seg ** 2))), s0))
+    scores.sort(key=lambda it: it[0])
+    idx = min(len(scores) - 1, max(0, int(len(scores) * quantile)))
+    s0 = scores[idx][1]
+    return x[s0:s0 + n].copy()
+
+
+def _extract_isolated_transients(
+    mono: np.ndarray,
+    count: int,
+    pre_s: float = 0.012,
+    post_s: float = 0.165,
+    min_gap_s: float = 0.24,
+    hp_det_hz: float = 700.0,
+) -> list[np.ndarray]:
+    """Locate the cleanest, highest-SNR real transient hits in a recording and slice tight one-shots."""
+    det = np.abs(hpf(mono, hp_det_hz, order=2))
+    # Fast RMS (4 ms) vs slow background RMS (90 ms) to score crisp isolated drop impacts
+    win_f = max(8, int(0.004 * SR))
+    win_s = max(64, int(0.090 * SR))
+    sq = det * det
+    c = np.concatenate([[0.0], np.cumsum(sq)])
+    fast = np.sqrt(np.maximum(0.0, (c[win_f:] - c[:-win_f]) / win_f))
+    slow = np.sqrt(np.maximum(1e-12, (c[win_s:] - c[:-win_s]) / win_s))
+    L = min(len(fast), len(slow))
+    snr = fast[:L] / (slow[:L] + 1e-5)
+
+    pre = int(pre_s * SR)
+    post = int(post_s * SR)
+    gap = int(min_gap_s * SR)
+    # Candidate peaks spaced cleanly away from file edges
+    order = np.argsort(snr)[::-1]
+    chosen: list[int] = []
+    for idx in order:
+        i = int(idx)
+        if i < pre + 400 or i + post >= len(mono) - 400:
+            continue
+        if any(abs(i - p) < gap for p in chosen):
+            continue
+        chosen.append(i)
+        if len(chosen) >= count:
+            break
+    chosen.sort()
+
+    clips: list[np.ndarray] = []
+    for idx in chosen:
+        seg = mono[idx - pre:idx + post].copy()
+        seg -= np.mean(seg)
+        # Smooth attack + natural exponential/cosine decay so real background rain never cuts abruptly
+        n = len(seg)
+        t = np.arange(n, dtype=np.float64) / SR
+        att = np.clip(t / max(pre_s * 0.72, 0.004), 0.0, 1.0)
+        att = 0.5 - 0.5 * np.cos(np.pi * att)
+        tail_t = np.maximum(0.0, t - pre_s * 1.15)
+        # Gentle organic decay into zero (preserves real drop splash & short tail, cleanly fades ambient bed)
+        dec = np.exp(-tail_t / max(post_s * 0.34, 0.032)) * (1.0 - np.clip((t - (n / SR - 0.035)) / 0.035, 0.0, 1.0) ** 2)
+        seg *= att * dec
+        seg[0] = 0.0
+        seg[-1] = 0.0
+        clips.append(seg)
+    return clips
 
 
 def fade_edges(x: np.ndarray, fin_s: float = 0.03, fout_s: float = 0.08) -> np.ndarray:
@@ -325,33 +423,39 @@ def process_voices():
         write_wav_16(out_p, x, sr=SR)
         print(f'  run_voice.wav: dur={len(x)/SR:.2f}s pk={np.max(np.abs(x)):.3f} active_rms={_active_speech_rms(x):.4f}')
 
-    # 2. Sarah's 5 whispered scared encounter reactions -> source/assets/audio/voices/
+    # 2. Sarah's 10 protagonist reaction voice lines (5 classic + 5 new Fish Audio) -> source/assets/audio/voices/
+    # Tuple: (date_tag, substring_needle, output_filename, target_active_rms, peak_cap)
     sarah_map = (
-        ('oh-shit', 'sarah_oh_shit.wav'),
-        ('...fuck', 'sarah_fuck.wav'),
-        ('...what.mp3', 'sarah_what.wav'),
-        ('fucking-ki', 'sarah_kidding.wav'),
-        ('what-is-that', 'sarah_what_is_that.wav'),
+        ('2026-12-20', 'oh-shit', 'sarah_oh_shit.wav', 0.072, 0.68),
+        ('2026-12-20', '...fuck', 'sarah_fuck.wav', 0.072, 0.68),
+        ('2026-12-20', '...what.mp3', 'sarah_what.wav', 0.072, 0.68),
+        ('2026-12-20', 'fucking-ki', 'sarah_kidding.wav', 0.072, 0.68),
+        ('2026-12-20', 'what-is-that', 'sarah_what_is_that.wav', 0.074, 0.70),
+        ('2026-12-21', "what's-with-that-tree", 'sarah_red_tree.wav', 0.076, 0.68),
+        ('2026-12-21', '...whattt', 'sarah_what_soft.wav', 0.072, 0.66),
+        ('2026-12-21', 'what-is-that', 'sarah_sees_me.wav', 0.078, 0.72),
+        # Terrified Dark Mode shout sits ~+4.5 dB hotter than whispers for raw emotional contrast!
+        ('2026-12-21', 'Get-the-fuck-away', 'sarah_get_away.wav', 0.125, 0.82),
+        ('2026-12-21', "i'm-fucked", 'sarah_im_fucked.wav', 0.086, 0.74),
     )
     vdir = AUDIO / 'voices'
     vdir.mkdir(parents=True, exist_ok=True)
     mp3s = sorted(VOICES_RAW.glob('Sarah-*.mp3'))
-    for needle, dst_name in sarah_map:
-        match = next((p for p in mp3s if needle in p.name), None)
+    for date_tag, needle, dst_name, target_rms, pk_cap in sarah_map:
+        match = next((p for p in mp3s if date_tag in p.name and needle in p.name), None)
         if match is None:
-            print(f'  WARNING: missing Sarah clip matching {needle!r}')
+            print(f'  WARNING: missing Sarah clip matching ({date_tag!r}, {needle!r})')
             continue
         sr, x = _decode_mp3_pygame(match)
         x = to_44k(x, sr)
-        # Gentle 75 Hz rumble cut ONLY — zero muffling, 100% raw whispered voice!
+        # Gentle 75 Hz rumble cut ONLY — zero muffling, 100% raw vocal presence!
         x = hpf(x, 75.0, order=2)
         x -= np.mean(x, axis=0, keepdims=True)
-        # Match active speech loudness consistently across all 5 whispers (tames the 19 dB raw spread!)
         act_rms = _active_speech_rms(x) + 1e-12
-        x *= (0.072 / act_rms)
+        x *= (target_rms / act_rms)
         pk = float(np.max(np.abs(x)))
-        if pk > 0.68:
-            x *= (0.68 / pk)
+        if pk > pk_cap:
+            x *= (pk_cap / pk)
         x = fade_edges(x, fin_s=0.015, fout_s=0.06)
         write_wav_16(vdir / dst_name, x, sr=SR)
         print(
@@ -403,9 +507,9 @@ def process_rain_horror():
       R = FR + 0.7071 * C + 0.7071 * SR
     Preserves ALL 154.3 seconds and 100% full 20Hz-20kHz frequency & dynamic range!
     """
-    src_files = sorted((RAW / 'rain').glob('*.wav'))
+    src_files = sorted((RAW / 'rain').glob('*609035*.wav'))
     if not src_files:
-        print('SKIP rain_horror: no WAV in raw_audio/rain/')
+        print('SKIP rain_horror: no 609035 WAV in raw_audio/rain/')
         return
     sr, x = load_wav_float(src_files[0])
     print(f'  Loading raw rain+horror: sr={sr}, shape={x.shape}, dur={len(x)/sr:.2f}s')
@@ -506,6 +610,324 @@ def fix_redtree_space_tracks(backup_dir: Path | None = None):
         print(f'  redtree_space{k}.wav: dur={len(out)/SR:.2f}s rms={np.sqrt(np.mean(out**2)):.4f} pk={np.max(np.abs(out)):.3f} seam={seam:.5f} env_max/min={ratio:.2f}x')
 
 
+def soft_tame_spikes(x: np.ndarray, knee_rms_mult: float = 5.5) -> np.ndarray:
+    """Gently round isolated extreme mic spikes (>5.5x RMS) so ambient beds keep rich RMS without clipping."""
+    rms = float(np.sqrt(np.mean(x ** 2))) + 1e-12
+    lim = rms * knee_rms_mult
+    return lim * np.tanh(x / lim)
+
+
+def process_real_rain_and_droplets():
+    """Replace rain beds & synthetic hang-drum droplets with real field recordings (413854, 114521, 810692)."""
+    rdir = RAW / 'rain'
+    amb_out = AUDIO / 'ambience'
+    fol_out = AUDIO / 'foley'
+    droplets: list[tuple[np.ndarray, float]] = []
+
+    # 1. Freezing rain falling on snow-covered leaves (413854) -> close outdoor rain.wav + 4 icy droplets
+    f_413 = next(rdir.glob('*413854*.wav'), None)
+    if f_413 is not None:
+        sr, raw = load_wav_float(f_413)
+        x = to_44k(raw, sr)
+        # Left channel only avoids phase cancellation (stereo_corr = -0.124)
+        mono = hpf(x[:, 0].copy(), 155.0, order=4)
+        bed = seamless_loop_wrap(soft_tame_spikes(mono, 5.2), xf_s=1.6)
+        rms = float(np.sqrt(np.mean(bed ** 2))) + 1e-12
+        bed *= (0.052 / rms)
+        pk = float(np.max(np.abs(bed)))
+        if pk > 0.48:
+            bed *= (0.48 / pk)
+        write_wav_16(amb_out / 'rain.wav', bed, sr=SR)
+        print(f'  ambience/rain.wav (413854): dur={len(bed)/SR:.2f}s ch=1 rms={np.sqrt(np.mean(bed**2)):.4f} pk={np.max(np.abs(bed)):.3f}')
+        for seg in _extract_isolated_transients(mono, count=4, pre_s=0.010, post_s=0.145, min_gap_s=0.22, hp_det_hz=1200.0):
+            droplets.append((seg, 0.39))
+
+    # 2. Rainfall on hat 2 (114521) -> close stereo outdoors rain_hood.wav + 5 crisp water droplets
+    f_114 = next(rdir.glob('*114521*.wav'), None)
+    if f_114 is not None:
+        sr, raw = load_wav_float(f_114)
+        x = to_44k(raw, sr)
+        if x.shape[1] == 1:
+            x = np.column_stack([x[:, 0], x[:, 0]])
+        x_hp = hpf(x, 110.0, order=2)
+        bed_st = seamless_loop_wrap(soft_tame_spikes(x_hp[:int(23.5 * SR)].copy(), 5.5), xf_s=1.8)
+        rms = float(np.sqrt(np.mean(bed_st ** 2))) + 1e-12
+        bed_st *= (0.042 / rms)
+        pk = float(np.max(np.abs(bed_st)))
+        if pk > 0.44:
+            bed_st *= (0.44 / pk)
+        write_wav_16(amb_out / 'rain_hood.wav', bed_st, sr=SR)
+        print(f'  ambience/rain_hood.wav (114521): dur={len(bed_st)/SR:.2f}s ch=2 rms={np.sqrt(np.mean(bed_st**2)):.4f} pk={np.max(np.abs(bed_st)):.3f}')
+        mono_114 = x_hp[:, 0].copy()
+        for seg in _extract_isolated_transients(mono_114, count=5, pre_s=0.010, post_s=0.155, min_gap_s=0.35, hp_det_hz=900.0):
+            droplets.append((seg, 0.43))
+
+    # 3. Heavy rain on wood (810692) -> Timber Outpost roof/dock rain_roof.wav + 3 woody eave drops
+    f_810 = next(rdir.glob('*810692*.wav'), None)
+    if f_810 is not None:
+        sr, raw = load_wav_float(f_810)
+        x = to_44k(raw, sr)
+        # Clean single channel, gentle 75 Hz HPF & warm 11.5 kHz LPF to remove phone-mic crispness
+        mono_w = lpf(hpf(x[:, 0].copy(), 75.0, order=2), 11500.0, order=2)
+        seg_w = _pick_best_rms_window(mono_w, dur_s=26.0, quantile=0.70)
+        bed_w = seamless_loop_wrap(soft_tame_spikes(seg_w, 5.2), xf_s=2.0)
+        rms = float(np.sqrt(np.mean(bed_w ** 2))) + 1e-12
+        bed_w *= (0.056 / rms)
+        pk = float(np.max(np.abs(bed_w)))
+        if pk > 0.50:
+            bed_w *= (0.50 / pk)
+        write_wav_16(amb_out / 'rain_roof.wav', bed_w, sr=SR)
+        print(f'  ambience/rain_roof.wav (810692): dur={len(bed_w)/SR:.2f}s ch=1 rms={np.sqrt(np.mean(bed_w**2)):.4f} pk={np.max(np.abs(bed_w)):.3f}')
+        for seg in _extract_isolated_transients(mono_w, count=3, pre_s=0.010, post_s=0.175, min_gap_s=0.45, hp_det_hz=800.0):
+            droplets.append((seg, 0.45))
+
+    # Write exactly 12 real field-recorded mono 3D droplets (droplet00..11.wav)
+    if droplets:
+        for k in range(12):
+            seg, pk_tgt = droplets[k % len(droplets)]
+            out_d = norm_peak(seg, pk_tgt)
+            write_wav_16(fol_out / f'droplet{k:02d}.wav', out_d, sr=SR)
+        print(f'  foley/droplet00..11.wav: wrote 12 REAL field-recorded mono 3D water drops (zero synthesis!)')
+
+
+def process_real_winds():
+    """Process 505999 (heavy-bass howling winter storm) and 69512 (haunting cabin window wind)."""
+    wdir = RAW / 'wind'
+    amb_out = AUDIO / 'ambience'
+
+    # 1. Howling winter storm (505999) -> ambience/storm_howl.wav (full stereo + deep 35-140 Hz weight!)
+    f_505 = next(wdir.glob('*505999*.wav'), None)
+    if f_505 is not None:
+        sr, raw = load_wav_float(f_505)
+        x = to_44k(raw, sr)
+        if x.shape[1] == 1:
+            x = np.column_stack([x[:, 0], x[:, 0]])
+        # Pick rich dynamic 40s storm section (~36..76s), protect only <28 Hz so chesty sub-bass stays massive!
+        seg = _pick_best_rms_window(x, dur_s=40.0, quantile=0.88)
+        seg = hpf(seg, 28.0, order=4)
+        loop = seamless_loop_wrap(seg, xf_s=2.5)
+        rms = float(np.sqrt(np.mean(loop ** 2))) + 1e-12
+        loop *= (0.105 / rms)
+        pk = float(np.max(np.abs(loop)))
+        if pk > 0.68:
+            loop *= (0.68 / pk)
+        write_wav_16(amb_out / 'storm_howl.wav', loop, sr=SR)
+        seam = float(np.max(np.abs(loop[-1] - loop[0])))
+        print(f'  ambience/storm_howl.wav (505999): dur={len(loop)/SR:.2f}s ch=2 rms={np.sqrt(np.mean(loop**2)):.4f} pk={np.max(np.abs(loop)):.3f} seam={seam:.5f}')
+
+    # 2. Winter wind whistling through window (69512) -> ambience/window_wind.wav (haunting shelter/ridge draft!)
+    f_695 = next(wdir.glob('*69512*.mp3'), None)
+    if f_695 is not None:
+        sr, raw = _decode_mp3_pygame(f_695)
+        x = to_44k(raw, sr)
+        seg = _pick_best_rms_window(x, dur_s=34.0, quantile=0.88)
+        seg = hpf(seg, 85.0, order=2)
+        loop = seamless_loop_wrap(seg, xf_s=2.2)
+        rms = float(np.sqrt(np.mean(loop ** 2))) + 1e-12
+        loop *= (0.068 / rms)
+        pk = float(np.max(np.abs(loop)))
+        if pk > 0.56:
+            loop *= (0.56 / pk)
+        write_wav_16(amb_out / 'window_wind.wav', loop, sr=SR)
+        seam = float(np.max(np.abs(loop[-1] - loop[0])))
+        print(f'  ambience/window_wind.wav (69512): dur={len(loop)/SR:.2f}s ch=2 rms={np.sqrt(np.mean(loop**2)):.4f} pk={np.max(np.abs(loop)):.3f} seam={seam:.5f}')
+
+
+def process_snow_steps():
+    """Slice 883836 real crunchy snow footsteps into 12 3D mono stalker steps & refresh dense00..15."""
+    fdir = RAW / 'footsteps'
+    f_883 = next(fdir.glob('*883836*.wav'), None)
+    if f_883 is None:
+        print('SKIP snow_steps: no 883836 WAV in raw_audio/footsteps/')
+        return
+    sr, raw = load_wav_float(f_883)
+    x = to_44k(raw, sr)
+    if x.shape[1] == 1:
+        x = np.column_stack([x[:, 0], x[:, 0]])
+    x = hpf(x, 55.0, order=2)
+    mono = x.mean(axis=1)
+
+    # Detect individual walking footstep peaks (~0.55-0.75s cadence in 9.14s file)
+    win = int(0.028 * SR)
+    env = np.sqrt(np.convolve(mono * mono, np.ones(win) / win, mode='same'))
+    th = float(np.percentile(env, 76))
+    peaks: list[int] = []
+    min_gap = int(0.46 * SR)
+    order = np.argsort(env)[::-1]
+    for idx in order:
+        i = int(idx)
+        if env[i] < th:
+            break
+        if i < int(0.08 * SR) or i > len(mono) - int(0.28 * SR):
+            continue
+        if any(abs(i - p) < min_gap for p in peaks):
+            continue
+        peaks.append(i)
+        if len(peaks) >= 14:
+            break
+    peaks.sort()
+
+    fol_out = AUDIO / 'foley'
+    pre = int(0.065 * SR)
+    post = int(0.295 * SR)
+    mono_steps: list[np.ndarray] = []
+    stereo_steps: list[np.ndarray] = []
+    for p_idx in peaks:
+        s0 = max(0, p_idx - pre)
+        s1 = min(len(mono), p_idx + post)
+        m = fade_edges(mono[s0:s1].copy(), fin_s=0.014, fout_s=0.065)
+        st = fade_edges(x[s0:s1].copy(), fin_s=0.014, fout_s=0.065)
+        mono_steps.append(m)
+        stereo_steps.append(st)
+
+    if not mono_steps:
+        print('WARNING: no snow footsteps detected in 883836!')
+        return
+
+    # 1. 12 mono 3D HRTF stalker/roamer footsteps (roamer_step00..11.wav)
+    rng = np.random.default_rng(883836)
+    for k in range(12):
+        base = mono_steps[k % len(mono_steps)].copy()
+        out_m = norm_peak(base, float(rng.uniform(0.48, 0.56)))
+        write_wav_16(fol_out / f'roamer_step{k:02d}.wav', out_m, sr=SR)
+    print(f'  foley/roamer_step00..11.wav: sliced {len(mono_steps)} unique real steps -> 12 3D mono stalker steps')
+
+    # 2. Upgrade dense00..15.wav (warm grounded packed snow for player movement)
+    for k in range(16):
+        base_st = stereo_steps[k % len(stereo_steps)].copy()
+        if k >= len(stereo_steps):
+            # Subtle speed/timbre variation for extra slots so all 16 are unique
+            rate = 1.0 + (0.04 if k % 2 == 0 else -0.04)
+            n_new = max(256, int(len(base_st) / rate))
+            idx_f = np.linspace(0.0, len(base_st) - 1, n_new)
+            base_st = np.column_stack([
+                np.interp(idx_f, np.arange(len(base_st)), base_st[:, c]) for c in range(2)
+            ])
+            base_st = fade_edges(base_st, fin_s=0.014, fout_s=0.060)
+        out_d = norm_peak(base_st, float(rng.uniform(0.36, 0.44)))
+        write_wav_16(fol_out / f'dense{k:02d}.wav', out_d, sr=SR)
+    print(f'  foley/dense00..15.wav: upgraded 16 grounded warm real snow footsteps')
+
+
+def build_heavy_bass_cues():
+    """Synthesize Zimmer / Little Nightmares heavy sub-bass & intricate 808 horror cues.
+
+    Strictly headphone-safe (4th-order 28 Hz HPF, mono below 140 Hz, warm chest harmonics 80-170 Hz,
+    controlled <= -2.1 dBFS peak ceiling so heavy bass hits physically without clipping).
+    """
+    hdir = AUDIO / 'horror'
+    sos_safe = butter(4, 28.0, btype='highpass', fs=SR, output='sos')
+    sos_air = butter(2, [155.0, 520.0], btype='bandpass', fs=SR, output='sos')
+
+    # 3 distinct stalker eye-contact / dread sub-drops (stalker_sub0..2.wav)
+    configs = (
+        # (dur, f_start, f_end, tau_glide, beat_hz, rev_swell_s, seed, mode)
+        (4.0, 96.0, 38.0, 0.34, 0.55, 0.0, 44101, '808_gravity'),
+        (4.5, 49.0, 39.5, 1.35, 1.85, 0.0, 44102, 'zimmer_brass'),
+        (3.8, 84.0, 37.0, 0.26, 0.72, 0.42, 44103, 'reverse_suction'),
+    )
+    for k, (dur, f0, f1, tau, beat_hz, rev_s, seed, mode) in enumerate(configs):
+        n = int(dur * SR)
+        t = np.arange(n, dtype=np.float64) / SR
+        rng = np.random.default_rng(seed)
+
+        if mode == '808_gravity':
+            # Visceral 808 drop: punchy 96->38 Hz glide + warm analog 2nd/3rd harmonics + subtle sub beating
+            freq = f1 + (f0 - f1) * np.exp(-t / tau) + 28.0 * np.exp(-t / 0.028)
+            ph = 2.0 * np.pi * np.cumsum(freq) / SR
+            att = 0.5 - 0.5 * np.cos(np.pi * np.clip(t / 0.018, 0.0, 1.0))
+            env = att * np.exp(-np.maximum(0.0, t - 0.12) / 1.45)
+            beating = 0.88 + 0.12 * np.sin(2.0 * np.pi * beat_hz * t)
+            sub = (
+                np.sin(ph) * 0.90
+                + np.sin(2.0 * ph + 0.22) * 0.28 * np.exp(-t / 1.15)
+                + np.sin(3.0 * ph + 0.45) * 0.11 * np.exp(-t / 0.55)
+            ) * env * beating
+            sub = np.tanh(sub * 1.35) / np.tanh(1.35)
+        elif mode == 'zimmer_brass':
+            # Slow dark bowed contrabass / Zimmer dread undertow with dissonant beating & downward pitch sag
+            freq_a = f1 + (f0 - f1) * np.exp(-t / tau)
+            freq_b = freq_a * 1.038  # eerie minor-second low-end tension shimmer
+            pha = 2.0 * np.pi * np.cumsum(freq_a) / SR
+            phb = 2.0 * np.pi * np.cumsum(freq_b) / SR
+            att = 0.5 - 0.5 * np.cos(np.pi * np.clip(t / 0.22, 0.0, 1.0))
+            env = att * np.exp(-np.maximum(0.0, t - 0.55) / 1.65)
+            sub = (
+                np.sin(pha) * 0.78
+                + np.sin(phb) * 0.24
+                + np.sin(2.0 * pha + 0.15) * 0.30 * np.exp(-t / 1.40)
+                + np.sin(3.0 * pha) * 0.14 * np.exp(-t / 0.95)
+            ) * env
+            sub = np.tanh(sub * 1.55) / np.tanh(1.55)
+        else:
+            # Eerie 0.42s reversed suction swell slamming into a massive 808 chest drop!
+            t_hit = rev_s
+            dt_h = np.maximum(0.0, t - t_hit)
+            freq = f1 + (f0 - f1) * np.exp(-dt_h / tau)
+            ph = 2.0 * np.pi * np.cumsum(freq) / SR
+            pre_env = np.where(t < t_hit, (t / max(t_hit, 1e-4)) ** 2.6 * 0.34, 0.0)
+            hit_att = 0.5 - 0.5 * np.cos(np.pi * np.clip(dt_h / 0.014, 0.0, 1.0))
+            hit_env = np.where(t >= t_hit, hit_att * np.exp(-np.maximum(0.0, dt_h - 0.09) / 1.30), 0.0)
+            env = pre_env + hit_env
+            sub = (
+                np.sin(ph) * 0.88
+                + np.sin(2.0 * ph + 0.20) * 0.26 * np.exp(-dt_h / 0.95)
+                + np.sin(3.0 * ph) * 0.10 * np.exp(-dt_h / 0.45)
+            ) * env
+            sub = np.tanh(sub * 1.38) / np.tanh(1.38)
+
+        # Dark cavernous stereo air resonance (>155 Hz only so sub stays 100% phase-locked mono!)
+        air = sosfiltfilt(sos_air, rng.standard_normal((n, 2)), axis=0)
+        air /= (np.max(np.abs(air)) + 1e-12)
+        air_env = np.exp(-np.maximum(0.0, t - rev_s) / 1.40) * 0.11
+        stereo = np.column_stack([sub, sub]) + air * air_env[:, None]
+        stereo = sosfiltfilt(sos_safe, stereo, axis=0)
+        stereo = fade_edges(stereo, fin_s=0.008, fout_s=0.22)
+        stereo = norm_peak(stereo, 0.78)  # -2.16 dBFS safe ceiling
+        write_wav_16(hdir / f'stalker_sub{k}.wav', stereo, sr=SR)
+        print(f'  horror/stalker_sub{k}.wav ({mode}): dur={dur:.2f}s pk={np.max(np.abs(stereo)):.3f} rms={np.sqrt(np.mean(stereo**2)):.4f}')
+
+    # Seamless 16.0s Red Tree brooding heavy sub-bass & intricate dark pulse loop (horror/redtree_sub_loop.wav)
+    dur_l = 16.0
+    n_l = int(dur_l * SR)
+    t_l = np.arange(n_l, dtype=np.float64) / SR
+    # Integer cycles over 16.0s -> 100% mathematically seamless zero-click loop!
+    # 39.0 Hz (624 cycles), 58.5 Hz dark fifth (936 cycles), 78.0 Hz warm octave (1248 cycles)
+    ph1 = 2.0 * np.pi * (624.0 / dur_l) * t_l
+    ph_f = 2.0 * np.pi * (936.0 / dur_l) * t_l
+    ph2 = 2.0 * np.pi * (1248.0 / dur_l) * t_l
+    # Slow visceral 4-beat breathing pressure wave + subtle tension tremor (all integer cycles/16s)
+    pulse = 0.72 + 0.20 * np.sin(2.0 * np.pi * (4.0 / dur_l) * t_l) + 0.08 * np.sin(2.0 * np.pi * (9.0 / dur_l) * t_l + 0.7)
+    sub_l = (np.sin(ph1) * 0.80 + np.sin(ph_f + 0.3) * 0.16 + np.sin(ph2 + 0.15) * 0.22) * pulse
+    sub_l = np.tanh(sub_l * 1.28) / np.tanh(1.28)
+
+    # Subtle intricate dark stereo sub-texture (155..380 Hz wrapped seamlessly)
+    rng_l = np.random.default_rng(99317)
+    raw_tex = rng_l.standard_normal((n_l + SR * 2, 2))
+    sos_dark = butter(2, [155.0, 380.0], btype='bandpass', fs=SR, output='sos')
+    tex = sosfiltfilt(sos_dark, raw_tex, axis=0)
+    tex = seamless_loop_wrap(tex, xf_s=2.0)[:n_l]
+    tex /= (np.max(np.abs(tex)) + 1e-12)
+    tex *= 0.075 * (0.65 + 0.35 * np.sin(2.0 * np.pi * (3.0 / dur_l) * t_l))[:, None]
+
+    loop_st = np.column_stack([sub_l, sub_l]) + tex
+    # Exact periodic FFT 28 Hz driver-protection HPF -> ZERO boundary click (seam ~ 0.0005)!
+    fr_l = np.fft.rfftfreq(n_l, 1.0 / SR)
+    hp_per = np.where(fr_l > 0.0, 1.0 / np.sqrt(1.0 + (28.0 / np.maximum(fr_l, 1e-3)) ** 8), 0.0)
+    loop_st = np.column_stack([
+        np.fft.irfft(np.fft.rfft(loop_st[:, c]) * hp_per, n=n_l) for c in range(2)
+    ])
+    loop_st -= np.mean(loop_st, axis=0, keepdims=True)
+    rms_l = float(np.sqrt(np.mean(loop_st ** 2))) + 1e-12
+    loop_st *= (0.19 / rms_l)
+    pk_l = float(np.max(np.abs(loop_st)))
+    if pk_l > 0.68:
+        loop_st *= (0.68 / pk_l)
+    write_wav_16(hdir / 'redtree_sub_loop.wav', loop_st, sr=SR)
+    seam_l = float(np.max(np.abs(loop_st[-1] - loop_st[0])))
+    print(f'  horror/redtree_sub_loop.wav: dur={dur_l:.2f}s pk={np.max(np.abs(loop_st)):.3f} rms={np.sqrt(np.mean(loop_st**2)):.4f} seam={seam_l:.5f}')
+
+
 def main():
     print('1. Processing unmasked outdoor breathing + WSOLA pitch-preserved fast breath (492147)...')
     process_breathing()
@@ -513,12 +935,19 @@ def main():
     process_mumbling()
     print('3. Processing full-range 5.1 -> stereo rain & dark-forest horror ambience (609035)...')
     process_rain_horror()
-    print('4. Building headphone-safe deep 42-52 Hz sub-bass Run boom (horror/run_boom.wav)...')
+    print('4. Processing REAL rain beds (413854, 114521, 810692) & 12 REAL 3D water droplets...')
+    process_real_rain_and_droplets()
+    print('5. Processing REAL winter storm howl (505999) & cabin window wind draft (69512)...')
+    process_real_winds()
+    print('6. Processing REAL crunchy snow footsteps (883836) for stalkers & dense snow...')
+    process_snow_steps()
+    print('7. Building Zimmer / Little Nightmares heavy sub-bass & 808 horror cues...')
     build_run_boom()
-    print('5. Decoding woman RUN warning & Sarah encounter voice lines from TEMP/...')
+    build_heavy_bass_cues()
+    print('8. Decoding woman RUN warning & all 10 Sarah protagonist voice lines...')
     process_voices()
     if '--refix-redtree' in sys.argv:
-        print('6. Refixing Red Tree space-horror tracks...')
+        print('9. Refixing Red Tree space-horror tracks...')
         fix_redtree_space_tracks()
     print('Done!')
 

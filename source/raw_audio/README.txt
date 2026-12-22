@@ -2,17 +2,37 @@ Source field recordings used by source/tools/process_audio.py to generate runtim
 
   breath/
     492147__albertcoetser__190135_slow-breathing-outside.wav
-      -> Real human outdoor inhales & exhales (source/assets/audio/foley/breath_in0..2.wav, breath_out0..2.wav)
+      -> Real human outdoor inhales & exhales + WSOLA fast panicked breath
+         (source/assets/audio/foley/breath_*.wav)
 
   creatures/
     514495__metrostock99__incoherent-silly-mumbling.wav
-      -> Wandering creature forward mumbling & dark-mode backward mumbling
+      -> Wandering creature forward mumbling & dark-mode/stalker backward mumbling
          (source/assets/audio/horror/creature_mumble0..5.wav, creature_mumble_rev0..5.wav)
+
+  footsteps/
+    883836__krapenitskiy__snow-steps.wav
+      -> 3D mono stalker snow footsteps (foley/roamer_step00..11.wav) & grounded packed-snow steps (foley/dense00..15.wav)
 
   rain/
     609035__szegvari__winter-fantasy-witch-dark-forest-river-coyote-rain-snow-wind-birds-dogs-nature-atmosphere-ambient-surround.wav
-      -> Full-range, unmodified ITU-R BS.775 5.1->stereo rain & dark-forest horror bed
-         (source/assets/audio/ambience/rain_horror.wav)
+      -> Full-range, unmodified ITU-R BS.775 5.1->stereo rain & dark-forest horror bed (ambience/rain_horror.wav)
+    413854__jaegrover__ambience-freezing-rain-falling-on-snow-covered-leaves.wav
+      -> Close outdoor Cold Rain bed (ambience/rain.wav) + icy foliage droplet transients (foley/droplet00..03.wav)
+    114521__juskiddink__rainfall-on-hat-2.wav
+      -> Intimate outdoors rain-on-hood bed (ambience/rain_hood.wav) + close water droplets (foley/droplet04..08.wav)
+    810692__designerschoice__rainwood-samsung-galaxy-smartphone-cu_heavy_nicholas-judy_tdc.wav
+      -> Timber Outpost roof & dock rain (ambience/rain_roof.wav) + woody eave droplets (foley/droplet09..11.wav)
+
+  wind/
+    505999__dblover__howling-winter-storm-ambient-sounds.wav
+      -> Heavy-bass howling blizzard/alpine winter storm stereo loop (ambience/storm_howl.wav)
+    69512__audible-edge__winter-wind-whistling-through-window.mp3
+      -> Timber Outpost cabin window/eave whistling draft & eerie ridge whistle (ambience/window_wind.wav)
+
+  voices/
+    fearful-woman-warns-run-voice-line-alesiadavina.mp3 -> horror/run_voice.wav
+    Sarah-*.mp3 (10 Fish Audio lines) -> voices/sarah_*.wav
 
 To regenerate runtime audio from these sources (run from Taiga root):
   .\work\venv\Scripts\python.exe .\source\tools\process_audio.py

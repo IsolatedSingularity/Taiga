@@ -181,6 +181,11 @@ def snow_softness(x, z):
     return .5 + .32 * math.sin(x * .23 + z * .18) + .14 * math.sin(z * .43 - x * .31)
 
 
+# Must match the #defines in shaders/rain.vert and shaders/rain_splash.vert.
+RAIN_EAVE_START = 3000
+RAIN_SPLASH_COUNT = 2000
+
+
 def _load_shader(name: str) -> str:
     sdir = shaders_dir(ROOT)
     text = (sdir / name).read_text(encoding='utf-8-sig')
@@ -458,6 +463,15 @@ class Renderer:
         self.rain_program['depthMap'] = 7
         if 'cloudVolume' in self.rain_program:
             self.rain_program['cloudVolume'] = 3
+        # Ground impact splashes (flat ripple + droplet crown per instance pair), planted on real terrain.
+        self.splash_program = self.ctx.program(
+            vertex_shader=_load_shader('rain_splash.vert'),
+            fragment_shader=_load_shader('rain_splash.frag'),
+        )
+        self.splash_vao = self.ctx.simple_vertex_array(self.splash_program, self.quad_buffer, 'corner')
+        for uname, unit in (('landscape', 8), ('depthMap', 7), ('cloudVolume', 3)):
+            if uname in self.splash_program:
+                self.splash_program[uname] = unit
         self.ember_program = self.ctx.program(
             vertex_shader=(sdir / 'embers.vert').read_text(encoding='utf-8-sig'),
             fragment_shader=(sdir / 'embers.frag').read_text(encoding='utf-8-sig'),
@@ -743,6 +757,71 @@ class Renderer:
         vp['outpostCenter'] = outpost_c
         self.vol_vao.render(moderngl.TRIANGLES)
 
+        # ---- PASS 3b: Cohesive Retro 2x2 Bayer-Dithered Rain Sheets, Streaks & Ground Splashes ----
+        # Rendered directly into self.ldr_target BEFORE Pass 4 (present.frag) so rain curtains,
+        # wind-slanted streaks, and slope-aligned puddle/ice splashes share the exact retro pixel grid & Bayer dithering!
+        if cycle.rain > .001:
+            self.depth_lin.use(7)
+            c.enable(moderngl.BLEND)
+            c.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
+
+            # 3b-i. 4-Layer Concentric Wind-Sheared Rain-Sheet Cylinders (uneven sweeping squall pockets!)
+            self.rain_sheet_tex.use(13)
+            rs = self.rain_sheets_prog
+            rs['camera'] = tuple(float(v) for v in pos)
+            rs['viewProj'].write(vp_bytes)
+            rs['resolution'] = self.target.size
+            rs['wind'] = wind_vec
+            rs['windTravel'] = (float(wind_travel[0]), float(wind_travel[1]))
+            rs['outpostCenter'] = outpost_c
+            rs['lanternPos'] = tuple(float(v) for v in lantern_pos)
+            rs['time'] = float(t)
+            rs['rain'] = float(cycle.rain)
+            rs['gust'] = float(gust)
+            rs['daylight'] = float(daylight)
+            rs['lanternIntensity'] = float(lantern_int)
+            rs['redTreeDark'] = float(red_tree_dark)
+            rs['biomeId'] = int(self.biome_id)
+            self.rain_sheets_vao.render(moderngl.TRIANGLES)
+
+            # 3b-ii. Wind-slanted close/mid rain needles (weighted by squall pockets) + Timber Outpost eave drips
+            q = self.rain_program
+            q['camera'] = tuple(float(v) for v in pos)
+            q['viewProj'].write(vp_bytes)
+            q['resolution'] = self.target.size
+            q['time'] = float(t)
+            q['rain'] = float(cycle.rain)
+            q['daylight'] = float(daylight)
+            q['redTreeDark'] = float(red_tree_dark)
+            q['wind'] = wind_vec
+            q['windTravel'] = (float(wind_travel[0]), float(wind_travel[1]))
+            q['biomeId'] = int(self.biome_id)
+            q['outpostCenter'] = outpost_c
+            q['lanternPos'] = tuple(float(v) for v in lantern_pos)
+            q['lanternIntensity'] = float(lantern_int)
+            self.rain_vao.render(moderngl.TRIANGLES, instances=RAIN_EAVE_START + 180 if self.biome_id == 3 else RAIN_EAVE_START)
+
+            # 3b-iii. Slope-aligned visible puddle/ice/eave ripples & delicate micro-spray splashes
+            sp_s = self.splash_program
+            for uname, val in (
+                ('camera', tuple(float(v) for v in pos)),
+                ('resolution', self.target.size),
+                ('time', float(t)),
+                ('rain', float(cycle.rain)),
+                ('daylight', float(daylight)),
+                ('redTreeDark', float(red_tree_dark)),
+                ('windTravel', (float(wind_travel[0]), float(wind_travel[1]))),
+                ('outpostCenter', outpost_c),
+                ('lanternPos', tuple(float(v) for v in lantern_pos)),
+                ('lanternIntensity', float(lantern_int)),
+                ('biomeId', int(self.biome_id)),
+            ):
+                if uname in sp_s:
+                    sp_s[uname] = val
+            sp_s['viewProj'].write(vp_bytes)
+            self.splash_vao.render(moderngl.TRIANGLES, instances=RAIN_SPLASH_COUNT * 2)
+            c.disable(moderngl.BLEND)
+
         # ---- PASS 4: Crisp Constant Integer Pixel Grid + Constant 4x4 Ordered Bayer Dithering ----
         c.screen.use()
         c.viewport = (0, 0, *self.size)
@@ -751,7 +830,7 @@ class Renderer:
         self.screen['colorSteps'] = CONSTANT_DITHER_STEPS
         self.screen_vao.render(moderngl.TRIANGLES)
 
-        # ---- PASS 5: Native-Res Depth-Tested Snow Crystals & Wind-Slanted Rain ----
+        # ---- PASS 5: Native-Res Depth-Tested Snow Crystals & Campfire Embers ----
         self.depth_lin.use(7)
         self.crystals.use(6)
         self.ldr_color.use(12)
@@ -778,43 +857,6 @@ class Renderer:
             f['lanternIntensity'] = float(lantern_int)
             f['redTreeDark'] = float(red_tree_dark)
             self.flake_vaos[self.particles.index].render(moderngl.TRIANGLES, instances=self.particle_count)
-
-        if cycle.rain > .001:
-            # 5a. AAA 4-Layer Concentric Wind-Sheared Volumetric Rain-Sheet Cylinders (uneven sweeping squall pockets!)
-            self.rain_sheet_tex.use(13)
-            rs = self.rain_sheets_prog
-            rs['camera'] = tuple(float(v) for v in pos)
-            rs['viewProj'].write(vp_bytes)
-            rs['resolution'] = self.size
-            rs['wind'] = wind_vec
-            rs['windTravel'] = (float(wind_travel[0]), float(wind_travel[1]))
-            rs['outpostCenter'] = outpost_c
-            rs['lanternPos'] = tuple(float(v) for v in lantern_pos)
-            rs['time'] = float(t)
-            rs['rain'] = float(cycle.rain)
-            rs['gust'] = float(gust)
-            rs['daylight'] = float(daylight)
-            rs['lanternIntensity'] = float(lantern_int)
-            rs['redTreeDark'] = float(red_tree_dark)
-            rs['biomeId'] = int(self.biome_id)
-            self.rain_sheets_vao.render(moderngl.TRIANGLES)
-
-            # 5b. Sparse glistening close-range drops (weighted by squall pockets) + Timber Outpost eave drips
-            q = self.rain_program
-            q['camera'] = tuple(float(v) for v in pos)
-            q['viewProj'].write(vp_bytes)
-            q['resolution'] = self.size
-            q['time'] = float(t)
-            q['rain'] = float(cycle.rain)
-            q['daylight'] = float(daylight)
-            q['redTreeDark'] = float(red_tree_dark)
-            q['wind'] = wind_vec
-            q['windTravel'] = (float(wind_travel[0]), float(wind_travel[1]))
-            q['biomeId'] = int(self.biome_id)
-            q['outpostCenter'] = outpost_c
-            q['lanternPos'] = tuple(float(v) for v in lantern_pos)
-            q['lanternIntensity'] = float(lantern_int)
-            self.rain_vao.render(moderngl.TRIANGLES, instances=1130 if self.biome_id == 3 else 950)
 
         # Warm glowing embers rising softly out of the Timber Outpost stone campfire ring!
         if self.biome_id == 3 and red_tree_dark < 0.99:
@@ -1027,6 +1069,12 @@ def main():
     sarah_rng.shuffle(sarah_short_queue)
     sarah_cooldown_until = 0.0
     sarah_scissors_until = 0.0
+    sarah_sees_me_until = 0.0
+    sarah_red_periph_spoken = False   # Strictly ONLY the first time a Red Tree enters peripheral view!
+    sarah_red_look_spoken = False
+    sarah_dark_get_away_spoken = False
+    sarah_dark_fucked_spoken = False
+    sarah_dark_get_away_at = -999.0
     sarah_seen_until: dict[int, float] = {}
     sarah_gaze_hold: dict[int, float] = {}
     sarah_lines_triggered: list[str] = []
@@ -1034,6 +1082,13 @@ def main():
     zoom_dur = 2.2
     zoom_peak = 0.0
     zoom_max_seen = 0.0
+
+    def trigger_cinematic_zoom(peak: float, dur: float):
+        nonlocal zoom_t, zoom_dur, zoom_peak
+        if zoom_t < 0.0 or peak >= zoom_peak * 0.95:
+            zoom_t = 0.0
+            zoom_dur = dur
+            zoom_peak = peak
 
     # Optional visual QA flag: stage the Scissor creature 6.8 m directly ahead facing the player!
     if args.inspect_scissors:
@@ -1050,7 +1105,8 @@ def main():
 
     def switch_biome(new_biome: int):
         nonlocal yaw, pitch, distance, notice, notice_until, jump_y, jump_vy, jump_buf_t, land_dip, land_dip_v, eye_ground_y, run_card_t
-        nonlocal sarah_cooldown_until, sarah_scissors_until, zoom_t, panic_breath
+        nonlocal sarah_cooldown_until, sarah_scissors_until, sarah_sees_me_until, zoom_t, panic_breath
+        nonlocal sarah_red_look_spoken, sarah_dark_get_away_spoken, sarah_dark_fucked_spoken, sarah_dark_get_away_at
         new_biome = int(new_biome) % len(BIOME_LABELS)
         if new_biome == renderer.biome_id:
             return
@@ -1060,6 +1116,11 @@ def main():
         panic_breath = 0.0
         sarah_cooldown_until = elapsed + 3.0
         sarah_scissors_until = 0.0
+        sarah_sees_me_until = 0.0
+        sarah_red_look_spoken = False
+        sarah_dark_get_away_spoken = False
+        sarah_dark_fucked_spoken = False
+        sarah_dark_get_away_at = -999.0
         sarah_seen_until.clear()
         sarah_gaze_hold.clear()
         unease.reset_biome()
@@ -1409,7 +1470,10 @@ def main():
         wind_travel += sim_dt * wind
 
         # Subtle always-active atmospheric winter unease director (pauses stare timers cleanly while Tab menu is open)
-        unease_ev = unease.update(sim_dt, pos, basis[:, 2], speed, renderer.biome_id, cycle, daylight, paused=ui.open)
+        unease_ev = unease.update(
+            sim_dt, pos, basis[:, 2], speed, renderer.biome_id, cycle, daylight,
+            paused=ui.open, stalker_active_near=roamer_dir.active_stalker_near,
+        )
         while unease.pending_stamps:
             fx_s, fz_s, fy_s, foot_s, soft_s = unease.pending_stamps.pop(0)
             renderer.footprints.stamp(fx_s, fz_s, fy_s, foot_s, soft_s)
@@ -1430,7 +1494,13 @@ def main():
         roamer_dir.update(
             sim_dt, pos, renderer.biome_id, renderer.ground,
             scatter=renderer.scatter, dark_mode=dark_mode_converge, player_yaw=yaw,
+            player_forward=basis[:, 2], player_speed=speed,
+            weather_cover=max(float(cycle.rain), float(cycle.whiteout) * 0.90),
         )
+        # Emit real stride-synced 3D snow footsteps (883836) from nearby stalking/converging creatures!
+        while roamer_dir.pending_steps:
+            st_pos, st_arch = roamer_dir.pending_steps.pop(0)
+            soundscape.play_roamer_step(st_pos, player_pos=pos, archetype=st_arch, rain=cycle.rain, muted=muted, active=active)
 
         # Exertion + Dark Mode approaching-creature breathing cadence (WSOLA pitch-preserved fast breath -> ZERO chipmunk!)
         if speed > 3.6:
@@ -1470,8 +1540,79 @@ def main():
             breath = 0.0
             breath_phase = 0.0
 
-        # First-sight Sarah whispered encounter voice lines + subtle temporary cinematic zoom (100% player free will!)
+        # Sarah's 10 protagonist dialogue triggers + subtle temporary cinematic zoom (100% player free will!)
         if active and not ui.open and elapsed > (0.6 if args.inspect_scissors else 2.2):
+            # A. Red Tree Dark Mode peak panic & encirclement lines (never interrupt run_voice.wav!)
+            if dark_mode_converge:
+                close_count = sum(
+                    1 for rm in roamer_dir.roamers
+                    if math.hypot(float(rm.pos[0]) - float(pos[0]), float(rm.pos[2]) - float(pos[2])) <= 6.8
+                )
+                if not sarah_dark_get_away_spoken and roamer_dir.nearest_dist <= 7.4 and not soundscape.is_run_voice_playing():
+                    if soundscape.play_sarah_voice('get_away', muted=muted, active=active, priority=True):
+                        sarah_lines_triggered.append('get_away')
+                        sarah_dark_get_away_spoken = True
+                        sarah_dark_get_away_at = elapsed
+                        sarah_cooldown_until = elapsed + 8.0
+                        soundscape.play_stalker_sub(variant=0, gain=0.98, muted=muted, active=active)
+                        trigger_cinematic_zoom(0.12, 2.5)
+                elif (
+                    sarah_dark_get_away_spoken
+                    and not sarah_dark_fucked_spoken
+                    and close_count >= 3
+                    and (elapsed - sarah_dark_get_away_at) >= 5.2
+                    and not soundscape.is_sarah_playing()
+                    and not soundscape.is_run_voice_playing()
+                ):
+                    if soundscape.play_sarah_voice('im_fucked', muted=muted, active=active, priority=True):
+                        sarah_lines_triggered.append('im_fucked')
+                        sarah_dark_fucked_spoken = True
+                        sarah_cooldown_until = elapsed + 14.0
+                        soundscape.play_stalker_sub(variant=1, gain=0.92, muted=muted, active=active)
+                        trigger_cinematic_zoom(0.11, 3.1)
+            else:
+                # Reset Dark Mode speech flags cleanly when back in normal world
+                sarah_dark_get_away_spoken = False
+                sarah_dark_fucked_spoken = False
+
+                # B. First-ever peripheral glimpse of a Red Tree -> "...what's with that tree?" (STRICTLY first time!)
+                if not sarah_red_periph_spoken and unease.red_tree_periph and not soundscape.is_sarah_playing():
+                    if soundscape.play_sarah_voice('red_tree', muted=muted, active=active):
+                        sarah_lines_triggered.append('red_tree')
+                        sarah_red_periph_spoken = True
+                        sarah_cooldown_until = max(sarah_cooldown_until, elapsed + 4.5)
+                        trigger_cinematic_zoom(0.08, 2.6)
+
+                # C. Starting to look directly at the Red Tree (before 3.4s Dark Mode lock-in) -> "...what?"
+                if (
+                    not sarah_red_look_spoken
+                    and unease.red_tree_stare >= 0.45
+                    and not unease.red_tree_active
+                    and not soundscape.is_sarah_playing()
+                ):
+                    if soundscape.play_sarah_voice('what_soft', muted=muted, active=active):
+                        sarah_lines_triggered.append('what_soft')
+                        sarah_red_look_spoken = True
+                        sarah_cooldown_until = max(sarah_cooldown_until, elapsed + 5.5)
+                        trigger_cinematic_zoom(0.095, 2.0)
+
+                # D. Caught a stalking creature locking eyes with you! -> Zimmer 808 sub-drop + "...Don't move... fuck, it sees me."
+                if roamer_dir.eye_contact_event is not None:
+                    ec_idx, ec_arch, ec_dist = roamer_dir.eye_contact_event
+                    # Always hit the signature Zimmer/808 low-end dread drop on stalker eye-contact!
+                    sub_v = 2 if ec_arch == 'scissors' else (1 if ec_arch == 'monster' else 0)
+                    soundscape.play_stalker_sub(variant=sub_v, gain=0.96, muted=muted, active=active)
+                    if elapsed >= sarah_sees_me_until and not soundscape.is_sarah_playing():
+                        if soundscape.play_sarah_voice('sees_me', muted=muted, active=active):
+                            sarah_lines_triggered.append('sees_me')
+                            sarah_sees_me_until = elapsed + 135.0
+                            sarah_cooldown_until = elapsed + 42.0
+                            sarah_seen_until[ec_idx] = elapsed + 110.0
+                            trigger_cinematic_zoom(0.15, 5.2)
+                    else:
+                        trigger_cinematic_zoom(0.11, 2.6)
+
+            # E. Direct creature sightings (distinct Scissor reveal "what_is_that" + classic 4 shuffled lines)
             sight_max = 18.0 if (dark_mode_converge or cycle.whiteout > 0.65) else 25.0
             cam_fwd = basis[:, 2]
             seen_scissors_idx = -1
@@ -1495,16 +1636,15 @@ def main():
                 else:
                     sarah_gaze_hold[r_idx] = max(0.0, sarah_gaze_hold.get(r_idx, 0.0) - sim_dt * 2.5)
 
-            if seen_scissors_idx >= 0 and elapsed >= sarah_scissors_until:
+            if seen_scissors_idx >= 0 and elapsed >= sarah_scissors_until and not soundscape.is_sarah_playing():
                 if soundscape.play_sarah_voice('what_is_that', muted=muted, active=active):
                     sarah_lines_triggered.append('what_is_that')
                     sarah_scissors_until = elapsed + 120.0
                     sarah_cooldown_until = elapsed + 42.0
                     sarah_seen_until[seen_scissors_idx] = elapsed + 110.0
-                    zoom_t = 0.0
-                    zoom_dur = 4.2
-                    zoom_peak = 0.16
-            elif seen_other_idx >= 0 and elapsed >= sarah_cooldown_until and elapsed >= sarah_seen_until.get(seen_other_idx, 0.0):
+                    soundscape.play_stalker_sub(variant=1, gain=0.90, muted=muted, active=active)
+                    trigger_cinematic_zoom(0.16, 4.2)
+            elif seen_other_idx >= 0 and elapsed >= sarah_cooldown_until and elapsed >= sarah_seen_until.get(seen_other_idx, 0.0) and not soundscape.is_sarah_playing():
                 if not sarah_short_queue:
                     sarah_short_queue = ['oh_shit', 'fuck', 'what', 'kidding']
                     sarah_rng.shuffle(sarah_short_queue)
@@ -1513,9 +1653,7 @@ def main():
                     sarah_lines_triggered.append(vkey)
                     sarah_cooldown_until = elapsed + 32.0
                     sarah_seen_until[seen_other_idx] = elapsed + 95.0
-                    zoom_t = 0.0
-                    zoom_dur = 2.1
-                    zoom_peak = 0.10
+                    trigger_cinematic_zoom(0.10, 2.1)
 
         # Smooth temporary cinematic focal-length zoom (never restricts mouse look or movement!)
         cur_zoom = 0.0
@@ -1549,6 +1687,7 @@ def main():
             red_tree_dark=red_dark_val, red_tree_track=unease.red_tree_track,
             red_tree_near=unease.red_tree_near,
             roamers=roamer_dir.roamers, dark_mode_converge=dark_mode_converge,
+            whiteout=cycle.whiteout, red_tree_stare=min(1.0, unease.red_tree_stare / 3.4),
         )
 
         if distance >= .76 and active and not ui.open and not airborne:
@@ -1696,6 +1835,10 @@ def main():
         'forest_events': soundscape.forest_events,
         'mumbles_played': soundscape.mumble_count,
         'mumbles_rev_played': soundscape.mumble_rev_count,
+        'roamer_steps_played': soundscape.roamer_step_count,
+        'stalker_subs_played': soundscape.stalker_sub_count,
+        'reverse_walks_started': roamer_dir.reverse_walks_started,
+        'gaze_freezes_triggered': roamer_dir.gaze_freezes_triggered,
         'fast_breaths_played': soundscape.fast_breath_count,
         'run_events_played': soundscape.run_events_played,
         'sarah_voice_count': soundscape.sarah_voice_count,

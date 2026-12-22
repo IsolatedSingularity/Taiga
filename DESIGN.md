@@ -33,3 +33,12 @@ raster controls have tested visual contrast and keyboard operation, but no
 operating-system accessibility tree or screen-reader integration is claimed.
 F12 photographs exclude all UI. See source/sky_control.py, test_v8.py and
 validation/v8 for rendered evidence.
+
+# Soundscape & Heavy Bass Rule
+
+Audio in Snow / Taiga leans into **visceral, cinematic low-end weight and intricate sub-bass design**—inspired by Hans Zimmer scores and slow-burn horror soundscapes like *Little Nightmares* and *Dungeon of the Demon King*:
+
+- **Heavy Bass First (Not Treble-Only Scares)**: For dread reveals, Red Tree escalation, stalker eye-contact locks, howling winter storms, and Dark Mode moments, embrace deep 808-style sub-drops, bowed sub-harmonics, and chest-felt 35–90 Hz weight paired with warm 90–180 Hz harmonics so the bass translates physically on both headphones and speakers.
+- **Intricacy Over Mud**: Preserve low-end weight in real storm/horror recordings rather than indiscriminately high-passing them away (only remove unwanted mic rumble/hum, and keep a clean ~26–28 Hz driver-protection HPF on synthesized sub-drops). Use dynamic bed ducking and frequency carving when dialogue, stalker footsteps, or sub-drops hit so the heavy bass lands with clarity and zero clipping.
+- **Real Recordings Over Synthetic Foley**: Prefer real field recordings for rain beds, roof patter, water droplets, wind howls, cabin window drafts, and snow footsteps; reserve synthesis for controlled cinema sub-bass drops and low-end dread swells.
+

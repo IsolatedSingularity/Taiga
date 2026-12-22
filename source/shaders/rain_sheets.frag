@@ -37,8 +37,8 @@ void main(){
     vec2 adv = vWorldPos.xz - windTravel * 1.45;
     float squallMacro = texture(cloudVolume, vec3(adv * 0.015, time * 0.022)).r;
     float squallDetail = texture(cloudVolume, vec3((vWorldPos.xz - windTravel * 2.05) * 0.042, 0.35 + time * 0.038)).g;
-    // Strong contrast between dense concentrated rain bursts (1.45x) and light misty lulls (0.14x)!
-    float concentration = mix(0.14, 1.48, smoothstep(0.24, 0.78, squallMacro * 0.68 + squallDetail * 0.32 + gust * 0.12));
+    // Expressive contrast between dense surging squall curtains (1.50x) and lighter misty gaps (0.20x)!
+    float concentration = mix(0.20, 1.50, smoothstep(0.24, 0.76, squallMacro * 0.68 + squallDetail * 0.32 + gust * 0.14));
 
     // Per-shell tiling & vertical scroll speeds matched to physical parallax depth (inner fast/sharp, outer vast/misty)
     float l = vLayer; // 0 (3.2m), 1 (7.5m), 2 (15m), 3 (28m)
@@ -57,43 +57,43 @@ void main(){
     float mistSheet;
     float layerWeight;
     if(l < 0.5){
-        // Innermost close shell: crisp sparser clumped drops (subtle, never blocks vision!)
-        streaks = sA.b * 0.72 + sB.g * 0.34;
+        // Innermost close shell: crisp sparser clumped drops (never milky!)
+        streaks = sA.b * 0.82 + sB.g * 0.42;
         mistSheet = 0.0;
-        layerWeight = 0.26;
+        layerWeight = 0.24;
     } else if(l < 1.5){
         // Near-mid shell: rich clumped rainfall bursts
-        streaks = sA.g * 0.62 + sB.r * 0.45;
-        mistSheet = sA.a * 0.032;
+        streaks = sA.g * 0.78 + sB.r * 0.50;
+        mistSheet = sA.a * 0.055;
         layerWeight = 0.30;
     } else if(l < 2.5){
         // Mid-far shell: sweeping concentrated storm curtains
-        streaks = sA.r * 0.58 + sB.g * 0.36;
-        mistSheet = sA.a * sB.a * 0.085;
+        streaks = sA.r * 0.72 + sB.g * 0.44;
+        mistSheet = sA.a * sB.a * 0.18;
         layerWeight = 0.28;
     } else {
-        // Outer storm sheet: soft atmospheric rain wall surging with squall pockets!
-        streaks = sA.r * 0.35 + sB.r * 0.28;
-        mistSheet = sA.a * sB.a * 0.16;
-        layerWeight = 0.24;
+        // Outer storm sheet: moody atmospheric rain wall surging with squall pockets!
+        streaks = sA.r * 0.44 + sB.r * 0.36;
+        mistSheet = sA.a * sB.a * 0.30;
+        layerWeight = 0.26;
     }
 
     // Smooth vertical fade near top/bottom cylinder rims so looking straight up/down has ZERO seam!
     float capFade = smoothstep(0.0, 0.12, vUV.y) * smoothstep(1.0, 0.82, vUV.y);
-    float density = (streaks * concentration + mistSheet * (0.45 + 0.85 * concentration)) * layerWeight * capFade;
+    float density = (streaks * concentration + mistSheet * (0.42 + 0.88 * concentration)) * layerWeight * capFade;
 
-    // Realistic translucent overcast sky refraction + warm Outpost lantern volumetric backlight!
-    vec3 baseCol = mix(vec3(0.28, 0.34, 0.42), vec3(0.64, 0.70, 0.77), daylight) * (1.0 - redTreeDark * 0.94);
+    // Moody translucent cold winter slate-silver (preserves dark conifer & crimson Red Tree contrast!)
+    vec3 baseCol = mix(vec3(0.24, 0.31, 0.40), vec3(0.58, 0.65, 0.73), daylight) * (1.0 - redTreeDark * 0.94);
     float lGlint = 0.0;
     if(lanternIntensity > 0.05){
         float ld = length(vWorldPos - lanternPos);
         lGlint = lanternIntensity * (1.0 - redTreeDark * 0.88) / (1.0 + 0.085 * ld * ld);
     }
     float auraVis = redTreeDark * smoothstep(22.0, 2.5, vEyeDist);
-    vec3 col = baseCol + vec3(1.35, 0.78, 0.30) * lGlint * (0.45 + streaks * 0.95) + vec3(0.32, 0.95, 0.48) * auraVis * (0.35 + streaks * 0.75);
+    vec3 col = baseCol + vec3(1.15, 0.68, 0.26) * lGlint * (0.45 + streaks * 0.95) + vec3(0.28, 0.88, 0.44) * auraVis * (0.35 + streaks * 0.80);
 
-    float alpha = clamp(density * rain * depthVis * groundVis * dryMask * (1.0 + lGlint * 0.65), 0.0, 0.52);
+    float alpha = clamp(density * rain * depthVis * groundVis * dryMask * (1.0 + lGlint * 0.55), 0.0, 0.46);
     alpha *= (1.0 - redTreeDark * (1.0 - auraVis) * 0.88);
-    if(alpha < 0.003) discard;
+    if(alpha < 0.004) discard;
     frag = vec4(col, alpha);
 }

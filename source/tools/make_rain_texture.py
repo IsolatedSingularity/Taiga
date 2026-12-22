@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-OUT = Path(__file__).resolve().parent / 'assets' / 'rain_sheet.png'
+OUT = Path(__file__).resolve().parent.parent / 'assets' / 'textures' / 'rain_sheet.png'
 
 
 def make_rain_sheet(size: int = 512):
@@ -53,19 +53,25 @@ def make_rain_sheet(size: int = 512):
                         buf[yy, xx] = min(1.0, buf[yy, xx] + w)
         grid[:, :, ch] = np.clip(buf, 0.0, 1.0)
 
-    paint_streaks(0, count=950, len_range=(18, 44), rad_range=(0.75, 1.25), clump_centers=14, intensity=0.52)
-    paint_streaks(1, count=480, len_range=(28, 68), rad_range=(0.85, 1.45), clump_centers=10, intensity=0.68)
-    paint_streaks(2, count=190, len_range=(36, 86), rad_range=(0.95, 1.65), clump_centers=7, intensity=0.82)
+    paint_streaks(0, count=900, len_range=(18, 46), rad_range=(0.70, 1.15), clump_centers=14, intensity=0.58)
+    paint_streaks(1, count=460, len_range=(28, 66), rad_range=(0.80, 1.30), clump_centers=10, intensity=0.72)
+    paint_streaks(2, count=195, len_range=(36, 84), rad_range=(0.85, 1.45), clump_centers=7, intensity=0.86)
 
-    # Channel A: broad periodic low-frequency squall veil texture (soft rain-curtain mist)
-    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32) / size * np.tau if hasattr(np, 'tau') else np.mgrid[0:size, 0:size].astype(np.float32) / size * (2.0 * np.pi)
-    veil = (
-        0.50
-        + 0.22 * np.sin(xx * 2.0 + np.sin(yy * 1.0) * 1.4)
-        + 0.16 * np.cos(xx * 5.0 - yy * 2.0 + 0.8)
-        + 0.12 * np.sin(xx * 3.0 + yy * 3.0 - 1.2)
-    )
-    grid[:, :, 3] = np.clip(veil, 0.05, 1.0)
+    # Channel A: clean anisotropic vertical rain-curtain mist aligned to streak density (ZERO blotchy circular clouds!)
+    col_density = np.mean(grid[:, :, 0] * 0.55 + grid[:, :, 1] * 0.45, axis=0)
+    # Periodic horizontal smooth over ~19 px so sheets form soft vertical squall ribbons
+    k_w = 25
+    kx = np.linspace(-2.2, 2.2, k_w, dtype=np.float32)
+    kern = np.exp(-0.5 * kx * kx)
+    kern /= kern.sum()
+    padded = np.concatenate([col_density[-k_w:], col_density, col_density[:k_w]])
+    ribbon_x = np.convolve(padded, kern, mode='same')[k_w:-k_w]
+    ribbon_x = (ribbon_x - ribbon_x.min()) / max(float(ribbon_x.max() - ribbon_x.min()), 1e-5)
+    yy = np.linspace(0.0, 2.0 * np.pi, size, endpoint=False, dtype=np.float32)[:, None]
+    xx = np.linspace(0.0, 2.0 * np.pi, size, endpoint=False, dtype=np.float32)[None, :]
+    v_mod = 0.78 + 0.14 * np.sin(yy * 2.0 + xx * 1.0) + 0.08 * np.cos(yy * 3.0 - xx * 2.0)
+    veil = (0.10 + 0.36 * ribbon_x[None, :]) * v_mod
+    grid[:, :, 3] = np.clip(veil, 0.04, 0.52)
 
     img = Image.fromarray((grid * 255.0).astype(np.uint8), mode='RGBA')
     img.save(OUT, optimize=True)

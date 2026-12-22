@@ -1,18 +1,19 @@
 """3D Binaural / Stereo Winter Soundscape powered by bundled OpenAL Soft.
 
-Full-bandwidth real-world CC0 field recordings:
-  - Directional upwind wind & snowstorm powder hiss + sweeping 3D gust fronts
+Full-bandwidth real-world field recordings + Zimmer / Little Nightmares heavy sub-bass philosophy:
+  - Directional upwind wind, snowstorm powder hiss, sweeping 3D gusts, heavy-bass howling storm
+    (505999), and haunting Timber Outpost cabin window/ridge whistling drafts (69512)
   - Nearby 3D spruce/pine grove foliage rustle + real falling snow/ice sloughs
-  - Full-range unmodified 5.1->stereo Cold Rain + Dark Forest Horror ambience
-    paired with 3D spatial water droplets & Timber Outpost rain-on-roof resonance
-  - Real Frozen Lake thermal ice fractures echoing across the black ice basin
-  - Real grounded 3D footsteps (snow, deep powder, dense trail, sub-zero squeak, wet slush,
-    frozen lake ice, timber/stone porch) + jump push-off & heavy surface-aware landings
-  - Real outdoor human breathing (492147 slow-breathing-outside) synced 1:1 to cold breath vapor
-  - Per-roamer 3D spatial creature vocalizations: eerie forward mumbling while wandering,
-    switching to unsettling time-reversed backward mumbling when converging & staring in Dark Mode
-  - Full-range, un-enveloped Red Tree space-horror loops (track 0 or 1, never squashed)
-  - Subtle found mechanical UI clicks + glacial TAIGA boot-slam impact
+  - Full-range 5.1->stereo Cold Rain + Dark Forest Horror ambience (609035) layered cleanly with
+    freezing rain on snow-covered leaves (413854), outdoors rain-on-hood (114521), heavy timber
+    roof/dock rain (810692), and 12 real field-recorded 3D water droplets (zero synthesis)
+  - Real grounded 3D footsteps for both player and stalking creatures (883836 mono 3D steps)
+  - Real outdoor human breathing (492147) + WSOLA pitch-preserved fast panicked breath
+  - Per-roamer 3D spatial creature mumbling (forward rambling with occasional eerie pre-Dark-Mode
+    reversed phrases, switching to full backward chorus in Dark Mode)
+  - Cinema heavy sub-bass / 808 horror cues (stalker gaze-lock sub-drops, Red Tree brooding
+    sub-bass pulse, and night Run sub-drop) with dynamic bed ducking for zero-clipping clarity
+  - 10 Fish Audio Sarah protagonist dialogue lines + subtle UI foley & TAIGA boot slam
 """
 from __future__ import annotations
 import math
@@ -69,7 +70,12 @@ class WinterSoundscape:
         self.mumble_rev_count = 0
         self.run_events_played = 0
         self.sarah_voice_count = 0
+        self.roamer_step_count = 0
+        self.stalker_sub_count = 0
         self.step_duck = 0.0
+        self.voice_duck = 0.0
+        self.sub_duck = 0.0
+        self.stalker_step_duck = 0.0
 
         amb_dir = audio_dir('ambience', root)
         foley_dir = audio_dir('foley', root)
@@ -93,6 +99,15 @@ class WinterSoundscape:
         self.al_ice_crack = []
         self.al_slough = []
         self.al_droplets = []
+        self.al_roamer_steps = []
+        self.roamer_step_pool = []
+        self.roamer_step_idx = 0
+        self.al_stalker_sub = []
+        self.al_stalker_sub_src = None
+        self.al_redtree_sub = None
+        self.al_storm_howl = None
+        self.al_window_wind = None
+        self.al_rain_hood = None
         self.al_horror_swell = []
         self.al_redtree = []
         self.redtree_active_idx = -1
@@ -144,6 +159,24 @@ class WinterSoundscape:
             self.al_pine_b = self.al.create_source(self.al.load_wav('pines_mono', amb_dir / 'pines_mono.wav'), looping=True, ref_dist=5.5, rolloff=1.0, max_dist=55.0)
             self.al_pine_b.set_pitch(0.93)
 
+            # Real heavy-bass howling winter storm (505999) + haunting cabin/ridge window whistle (69512)
+            if (amb_dir / 'storm_howl.wav').exists():
+                self.al_storm_howl = self.al.create_source(
+                    self.al.load_wav('storm_howl', amb_dir / 'storm_howl.wav', force_mono=False),
+                    looping=True, ref_dist=1.0, rolloff=0.0,
+                )
+                self.al_storm_howl.set_relative(True)
+                self.al_storm_howl.set_position((0.0, 0.0, 0.0))
+                self.al_storm_howl.set_max_gain(1.5)
+            if (amb_dir / 'window_wind.wav').exists():
+                self.al_window_wind = self.al.create_source(
+                    self.al.load_wav('window_wind', amb_dir / 'window_wind.wav', force_mono=False),
+                    looping=True, ref_dist=1.0, rolloff=0.0,
+                )
+                self.al_window_wind.set_relative(True)
+                self.al_window_wind.set_position((0.0, 0.0, 0.0))
+                self.al_window_wind.set_max_gain(1.4)
+
             # Full-range, UNMODIFIED 5.1->stereo Cold Rain + Dark Forest Horror Ambience!
             # Head-relative stereo (zero mono collapse, zero distance rolloff, zero EQ/filtering!)
             if (amb_dir / 'rain_horror.wav').exists():
@@ -153,11 +186,20 @@ class WinterSoundscape:
                 )
                 self.al_rain_horror.set_relative(True)
                 self.al_rain_horror.set_position((0.0, 0.0, 0.0))
-                self.al_rain_horror.set_max_gain(2.0)
+                self.al_rain_horror.set_max_gain(1.4)
 
-            # Subtle localized foreground rain detail & Timber Outpost roof resonance layered cleanly
+            # Intimate outdoors-only rain-on-hood/jacket stereo texture (114521, fades out immediately indoors!)
+            if (amb_dir / 'rain_hood.wav').exists():
+                self.al_rain_hood = self.al.create_source(
+                    self.al.load_wav('rain_hood', amb_dir / 'rain_hood.wav', force_mono=False),
+                    looping=True, ref_dist=1.0, rolloff=0.0,
+                )
+                self.al_rain_hood.set_relative(True)
+                self.al_rain_hood.set_position((0.0, 0.0, 0.0))
+
+            # Real freezing rain on snow-covered leaves (413854), heavy rain on wood roof/dock (810692), & far/reflect stems
             self.al_rain = self.al.create_source(self.al.load_wav('rain', amb_dir / 'rain.wav', force_mono=True), looping=True, ref_dist=4.5, rolloff=0.45)
-            self.al_rain_roof = self.al.create_source(self.al.load_wav('rain_roof', amb_dir / 'rain_roof.wav', force_mono=True), looping=True, ref_dist=3.2, rolloff=0.65)
+            self.al_rain_roof = self.al.create_source(self.al.load_wav('rain_roof', amb_dir / 'rain_roof.wav', force_mono=True), looping=True, ref_dist=3.4, rolloff=0.62)
             if (amb_dir / 'rain_far.wav').exists():
                 self.al_rain_far = self.al.create_source(self.al.load_wav('rain_far', amb_dir / 'rain_far.wav', force_mono=True), looping=True, ref_dist=7.0, rolloff=0.35)
             if (amb_dir / 'rain_reflect.wav').exists():
@@ -199,15 +241,35 @@ class WinterSoundscape:
                 self.al_roamer_srcs.append(rsrc)
 
             # Two distinct, full-range, un-enveloped stereo space-horror loops for the Red Tree!
-            # Started on demand (not looping silently from t=0) and allowed full headroom (max_gain=2.0).
+            # Started on demand (not looping silently from t=0) and allowed full headroom (max_gain=1.6).
             for k in range(2):
                 rtp = horror_dir / f'redtree_space{k}.wav'
                 if rtp.exists():
                     s_rt = self.al.create_source(self.al.load_wav(f'redtree_space{k}', rtp, force_mono=False), looping=True, ref_dist=1.0, rolloff=0.0)
                     s_rt.set_relative(True)
                     s_rt.set_position((0.0, 0.0, 0.0))
-                    s_rt.set_max_gain(2.0)
+                    s_rt.set_max_gain(1.6)
                     self.al_redtree.append(s_rt)
+
+            # Heavy Zimmer / Little Nightmares sub-bass loops & 808 stalker gaze-lock drops!
+            rtsub_p = horror_dir / 'redtree_sub_loop.wav'
+            if rtsub_p.exists():
+                self.al_redtree_sub = self.al.create_source(
+                    self.al.load_wav('redtree_sub_loop', rtsub_p, force_mono=False),
+                    looping=True, ref_dist=1.0, rolloff=0.0,
+                )
+                self.al_redtree_sub.set_relative(True)
+                self.al_redtree_sub.set_position((0.0, 0.0, 0.0))
+                self.al_redtree_sub.set_max_gain(1.5)
+            self.al_stalker_sub = [
+                self.al.load_wav(f'stalker_sub{k}', horror_dir / f'stalker_sub{k}.wav', force_mono=False)
+                for k in range(3) if (horror_dir / f'stalker_sub{k}.wav').exists()
+            ]
+            if self.al_stalker_sub:
+                self.al_stalker_sub_src = self.al.create_source(looping=False, ref_dist=1.0, rolloff=0.0)
+                self.al_stalker_sub_src.set_relative(True)
+                self.al_stalker_sub_src.set_position((0.0, 0.0, 0.0))
+                self.al_stalker_sub_src.set_max_gain(1.5)
 
             # Natural unmasked outdoor human breathing + pitch-preserved WSOLA fast breathing (zero chipmunk!)
             self.al_breath_src = self.al.create_source(looping=False, ref_dist=1.0, rolloff=0.0)
@@ -235,12 +297,16 @@ class WinterSoundscape:
                 self.al_run_voice_src.set_position((0.0, 0.0, 0.0))
                 self.al_run_voice_src.set_max_gain(2.0)
 
-            # Sarah's whispered scared encounter voice lines (head-relative stereo, intimate close presence)
+            # Sarah's 10 protagonist reaction voice lines (head-relative stereo, intimate close presence)
             self.al_sarah_src = self.al.create_source(looping=False, ref_dist=1.0, rolloff=0.0)
             self.al_sarah_src.set_relative(True)
             self.al_sarah_src.set_position((0.0, 0.0, 0.0))
-            self.al_sarah_src.set_max_gain(1.8)
-            for vkey in ('oh_shit', 'fuck', 'what', 'kidding', 'what_is_that'):
+            self.al_sarah_src.set_max_gain(1.6)
+            sarah_keys = (
+                'oh_shit', 'fuck', 'what', 'kidding', 'what_is_that',
+                'red_tree', 'what_soft', 'sees_me', 'get_away', 'im_fucked',
+            )
+            for vkey in sarah_keys:
                 vp = voices_dir / f'sarah_{vkey}.wav'
                 if vp.exists():
                     self.al_sarah_bufs[vkey] = self.al.load_wav(f'sarah_{vkey}', vp, force_mono=False)
@@ -267,7 +333,10 @@ class WinterSoundscape:
 
             for s in (self.al_air_up, self.al_air_back, self.al_powder, self.al_gust, self.al_pine_a, self.al_pine_b, self.al_rain, self.al_rain_roof, self.al_aurora):
                 s.play()
-            for opt_s in (self.al_rain_horror, self.al_rain_far, self.al_rain_reflect, self.al_aurora_hollow, self.al_void, self.al_radio):
+            for opt_s in (
+                self.al_rain_horror, self.al_rain_hood, self.al_rain_far, self.al_rain_reflect,
+                self.al_storm_howl, self.al_window_wind, self.al_aurora_hollow, self.al_void, self.al_radio,
+            ):
                 if opt_s is not None:
                     opt_s.play()
 
@@ -284,8 +353,10 @@ class WinterSoundscape:
             self.al_ice_crack = [self.al.load_wav(f'ice_crack{k}', foley_dir / f'ice_crack{k}.wav') for k in range(4) if (foley_dir / f'ice_crack{k}.wav').exists()]
             self.al_slough = [self.al.load_wav(f'slough{k}', foley_dir / f'slough{k}.wav') for k in range(8) if (foley_dir / f'slough{k}.wav').exists()]
             self.al_droplets = [self.al.load_wav(f'droplet{k:02}', foley_dir / f'droplet{k:02}.wav') for k in range(12) if (foley_dir / f'droplet{k:02}.wav').exists()]
+            self.al_roamer_steps = [self.al.load_wav(f'roamer_step{k:02}', foley_dir / f'roamer_step{k:02}.wav') for k in range(12) if (foley_dir / f'roamer_step{k:02}.wav').exists()]
             self.step_pool = [self.al.create_source(looping=False, ref_dist=1.8, rolloff=0.75, max_dist=18.0) for _ in range(12)]
-            self.drop_pool = [self.al.create_source(looping=False, ref_dist=1.4, rolloff=1.25, max_dist=18.0) for _ in range(6)]
+            self.drop_pool = [self.al.create_source(looping=False, ref_dist=2.2, rolloff=0.88, max_dist=24.0) for _ in range(14)]
+            self.roamer_step_pool = [self.al.create_source(looping=False, ref_dist=2.6, rolloff=0.85, max_dist=38.0) for _ in range(6)]
 
         # Pygame mixer: optional piano music + boot boom + fallback when OpenAL is unavailable
         self.piano_enabled = False
@@ -304,7 +375,10 @@ class WinterSoundscape:
                 self.pg_run_boom = pygame.mixer.Sound(str(horror_dir / 'run_boom.wav'))
             if (horror_dir / 'run_voice.wav').exists():
                 self.pg_run_voice = pygame.mixer.Sound(str(horror_dir / 'run_voice.wav'))
-            for vkey in ('oh_shit', 'fuck', 'what', 'kidding', 'what_is_that'):
+            for vkey in (
+                'oh_shit', 'fuck', 'what', 'kidding', 'what_is_that',
+                'red_tree', 'what_soft', 'sees_me', 'get_away', 'im_fucked',
+            ):
                 vp = voices_dir / f'sarah_{vkey}.wav'
                 if vp.exists():
                     self.pg_sarah[vkey] = pygame.mixer.Sound(str(vp))
@@ -370,31 +444,121 @@ class WinterSoundscape:
             if self.pg_run_voice is not None:
                 play_at(pygame.mixer.Channel(7), self.pg_run_voice, lvl * 0.92, lvl * 0.92)
 
-    def play_sarah_voice(self, key: str, muted: bool = False, active: bool = True) -> bool:
-        """Play one of Sarah's whispered scared encounter lines (never interrupts an active line)."""
+    def is_sarah_playing(self) -> bool:
+        if self.al.enabled and self.al_sarah_src is not None:
+            return bool(self.al_sarah_src.is_playing())
+        if self.pg_fallback:
+            return bool(pygame.mixer.Channel(8).get_busy())
+        return False
+
+    def is_run_voice_playing(self) -> bool:
+        if self.al.enabled and self.al_run_voice_src is not None:
+            return bool(self.al_run_voice_src.is_playing())
+        if self.enabled:
+            return bool(pygame.mixer.Channel(7).get_busy())
+        return False
+
+    def play_sarah_voice(self, key: str, muted: bool = False, active: bool = True, priority: bool = False) -> bool:
+        """Play one of Sarah's protagonist voice lines (never talks over run_voice.wav)."""
         if muted or not active:
+            return False
+        if self.is_run_voice_playing():
             return False
         if self.silent:
             self.sarah_voice_count += 1
             return True
+        gain_map = {
+            'get_away': 1.04,
+            'im_fucked': 1.06,
+            'sees_me': 1.08,
+        }
+        vgain = gain_map.get(key, 1.02)
         if self.al.enabled and self.al_sarah_src is not None and key in self.al_sarah_bufs:
             if self.al_sarah_src.is_playing():
-                return False
+                if not priority:
+                    return False
+                self.al_sarah_src.stop()
             self.al_sarah_src.set_buffer(self.al_sarah_bufs[key])
-            self.al_sarah_src.set_gain(1.08)
+            self.al_sarah_src.set_gain(vgain)
             self.al_sarah_src.set_pitch(1.0)
             self.al_sarah_src.play()
             self.sarah_voice_count += 1
+            self.voice_duck = 1.0
             return True
         if self.pg_fallback and key in self.pg_sarah:
             ch = pygame.mixer.Channel(8)
             if ch.get_busy():
-                return False
-            lvl = max(0.20, min(1.0, self.master * 1.05))
+                if not priority:
+                    return False
+                ch.stop()
+            lvl = max(0.20, min(1.0, self.master * 1.02))
             play_at(ch, self.pg_sarah[key], lvl, lvl)
             self.sarah_voice_count += 1
             return True
         return False
+
+    def play_stalker_sub(self, variant: int | None = None, gain: float = 0.96, muted: bool = False, active: bool = True) -> bool:
+        """Play a heavy Zimmer / Little Nightmares 808 sub-bass dread drop (zero treble jumpscare!)."""
+        if muted or not active:
+            return False
+        if self.silent:
+            self.stalker_sub_count += 1
+            return True
+        if self.al.enabled and self.al_stalker_sub_src is not None and self.al_stalker_sub:
+            if self.al_stalker_sub_src.is_playing():
+                return False
+            buf = self.al_stalker_sub[int(variant) % len(self.al_stalker_sub)] if variant is not None else self.rng.choice(self.al_stalker_sub)
+            self.al_stalker_sub_src.set_buffer(buf)
+            self.al_stalker_sub_src.set_gain(max(0.2, min(1.25, float(gain))))
+            self.al_stalker_sub_src.set_pitch(self.rng.uniform(0.95, 1.03))
+            self.al_stalker_sub_src.play()
+            self.stalker_sub_count += 1
+            self.sub_duck = 1.0
+            return True
+        return False
+
+    def play_roamer_step(self, world_pos, player_pos=None, archetype: str = 'killer', rain: float = 0.0, muted: bool = False, active: bool = True):
+        """Play grounded 3D snow footstep (883836) from a stalking or approaching creature."""
+        if muted or not active:
+            return
+        self.roamer_step_count += 1
+        if self.silent or not self.al.enabled or not self.roamer_step_pool:
+            return
+        bank = self.al_roamer_steps or self.al_steps
+        if not bank:
+            return
+        src = self.roamer_step_pool[self.roamer_step_idx]
+        self.roamer_step_idx = (self.roamer_step_idx + 1) % len(self.roamer_step_pool)
+        src.stop()
+        src.set_buffer(self.rng.choice(bank))
+        src.set_position((float(world_pos[0]), float(world_pos[1]) + 0.12, float(world_pos[2])))
+        # Deeper, heavier footfall for the towering Scissor creature & bulky monsters
+        if archetype == 'scissors':
+            pitch = self.rng.uniform(0.76, 0.86)
+            gain = 0.78
+        elif archetype == 'monster':
+            pitch = self.rng.uniform(0.84, 0.94)
+            gain = 0.72
+        else:
+            pitch = self.rng.uniform(0.92, 1.04)
+            gain = 0.66
+        src.set_gain(gain)
+        src.set_pitch(pitch)
+        src.play()
+        if rain > 0.12 and self.al_wet and self.rng.random() < 0.55:
+            # Subtle wet slush layer on creature step during Cold Rain
+            src2 = self.roamer_step_pool[self.roamer_step_idx]
+            self.roamer_step_idx = (self.roamer_step_idx + 1) % len(self.roamer_step_pool)
+            src2.stop()
+            src2.set_buffer(self.rng.choice(self.al_wet))
+            src2.set_position((float(world_pos[0]), float(world_pos[1]) + 0.12, float(world_pos[2])))
+            src2.set_gain(gain * 0.42 * rain)
+            src2.set_pitch(pitch)
+            src2.play()
+        if player_pos is not None:
+            d = math.hypot(float(world_pos[0]) - float(player_pos[0]), float(world_pos[2]) - float(player_pos[2]))
+            if d < 24.0:
+                self.stalker_step_duck = max(self.stalker_step_duck, max(0.35, 1.0 - d / 24.0))
 
     def breath_cue(self, kind: str, exertion: float = 0.0, fast: bool = False, muted: bool = False, active: bool = True):
         """Trigger natural unmasked outdoor human breathing (WSOLA pitch-preserved fast bank in Dark Mode panic!)."""
@@ -460,9 +624,12 @@ class WinterSoundscape:
                 self._play_step_al(self.rng.choice(self.al_wet), boot_pos, 0.48 * rain * strength, self.rng.uniform(0.92, 1.04))
 
     def play_phantom_step(self, world_pos, muted: bool = False, active: bool = True):
-        if muted or not active or self.silent or not self.al.enabled or not self.al_steps:
+        if muted or not active or self.silent or not self.al.enabled:
             return
-        self._play_step_al(self.rng.choice(self.al_steps), world_pos, 0.52, self.rng.uniform(0.90, 0.98))
+        bank = self.al_roamer_steps or self.al_steps
+        if not bank:
+            return
+        self._play_step_al(self.rng.choice(bank), world_pos, 0.56, self.rng.uniform(0.88, 0.98))
 
     def play_horror_swell(self, world_pos, muted: bool = False, active: bool = True, env_gain: float = 0.8):
         if muted or not active or self.silent or not self.al.enabled or not self.al_horror_swell or self.al_event_horror is None:
@@ -568,8 +735,7 @@ class WinterSoundscape:
                 self.roamer_next_mumble[idx] = self.age + (0.20 + idx * 0.62 if dark_mode else self.rng.uniform(4.0, 12.0))
 
         p = np.asarray(player_pos, dtype=float)
-        bank = self.al_creature_mumble_rev if dark_mode else self.al_creature_mumble
-        if not bank:
+        if not self.al_creature_mumble and not self.al_creature_mumble_rev:
             return
 
         for idx, src in enumerate(self.al_roamer_srcs):
@@ -585,42 +751,58 @@ class WinterSoundscape:
 
             if dark_mode:
                 # ALL converging/staring dwellers across the map emit staggered 3D backward mumbling!
-                prox_boost = 1.0 + max(0.0, 1.0 - dist / 16.0) * 0.40
-                src.set_gain(min(1.18, 0.68 * prox_boost))
+                bank = self.al_creature_mumble_rev or self.al_creature_mumble
+                prox_boost = 1.0 + max(0.0, 1.0 - dist / 16.0) * 0.34
+                src.set_gain(min(1.02, 0.62 * prox_boost))
                 if not src.is_playing() and self.age >= self.roamer_next_mumble[idx] and dist < 88.0:
                     src.set_buffer(self.rng.choice(bank))
-                    # Slightly deeper sinister pitch for the towering Scissor creature!
                     p_lo, p_hi = (0.76, 0.88) if getattr(rm, 'archetype', '') == 'scissors' else (0.84, 1.04)
                     src.set_pitch(self.rng.uniform(p_lo, p_hi))
                     src.play()
                     self.mumble_rev_count += 1
-                    self.roamer_next_mumble[idx] = self.age + self.rng.uniform(0.55, 2.5)
+                    self.roamer_next_mumble[idx] = self.age + self.rng.uniform(0.65, 2.6)
             else:
-                # Normal wandering: quiet uncanny forward muttering when near any roaming figure
-                if dist < 34.0:
-                    src.set_gain(0.48)
+                # Normal wandering & stalking: uncanny quiet rambling — occasionally REVERSED to mess with you!
+                is_stalking = getattr(rm, 'stalk_state', 'wander') != 'wander'
+                hear_lim = 40.0 if is_stalking else 34.0
+                if dist < hear_lim:
+                    src.set_gain(0.54 if is_stalking else 0.46)
                     if not src.is_playing() and self.age >= self.roamer_next_mumble[idx]:
+                        rev_prob = 0.40 if (is_stalking or getattr(rm, 'reverse_walk', False)) else 0.24
+                        use_rev = bool(self.al_creature_mumble_rev) and (self.rng.random() < rev_prob)
+                        bank = self.al_creature_mumble_rev if use_rev else (self.al_creature_mumble or self.al_creature_mumble_rev)
                         src.set_buffer(self.rng.choice(bank))
-                        p_lo, p_hi = (0.78, 0.88) if getattr(rm, 'archetype', '') == 'scissors' else (0.86, 0.98)
+                        p_lo, p_hi = (0.76, 0.88) if getattr(rm, 'archetype', '') == 'scissors' else (0.85, 0.99)
                         src.set_pitch(self.rng.uniform(p_lo, p_hi))
                         src.play()
-                        self.mumble_count += 1
-                        self.roamer_next_mumble[idx] = self.age + self.rng.uniform(8.0, 18.0)
+                        if use_rev:
+                            self.mumble_rev_count += 1
+                        else:
+                            self.mumble_count += 1
+                        self.roamer_next_mumble[idx] = self.age + (self.rng.uniform(6.0, 13.5) if is_stalking else self.rng.uniform(8.5, 18.0))
                 else:
                     if src.is_playing():
                         src.stop()
 
     def reset_biome(self):
         if self.al.enabled:
-            for src in (self.al_event_ice, self.al_event_forest, self.al_event_horror, self.al_event_creature, self.al_run_boom_src, self.al_run_voice_src, self.al_sarah_src):
+            for src in (
+                self.al_event_ice, self.al_event_forest, self.al_event_horror, self.al_event_creature,
+                self.al_run_boom_src, self.al_run_voice_src, self.al_sarah_src, self.al_stalker_sub_src,
+            ):
                 if src is not None:
                     src.stop()
             for src in self.al_roamer_srcs:
+                src.stop()
+            for src in self.roamer_step_pool:
                 src.stop()
             self.roamer_was_dark = False
             for s_rt in self.al_redtree:
                 s_rt.set_gain(0.0)
                 s_rt.stop()
+            if self.al_redtree_sub is not None:
+                self.al_redtree_sub.set_gain(0.0)
+                self.al_redtree_sub.stop()
             self.redtree_active_idx = -1
             if self.al_radio is not None:
                 self.al_radio.set_gain(0.0)
@@ -641,9 +823,19 @@ class WinterSoundscape:
         active, muted, quiet_snow=0.0, ice_fog=0.0, snow_cold=0.5, nearest_trees=None,
         aurora=0.0, overcast=0.0, monolith_pos=None, monolith_strength=0.0,
         red_tree_dark=0.0, red_tree_track=0, red_tree_near=0.0,
-        roamers=None, dark_mode_converge=False,
+        roamers=None, dark_mode_converge=False, whiteout=0.0, red_tree_stare=0.0,
     ):
         self.step_duck = max(0.0, self.step_duck - dt / 0.30)
+        self.stalker_step_duck = max(0.0, self.stalker_step_duck - dt / 0.38)
+        v_talking = self.is_sarah_playing() or self.is_run_voice_playing()
+        v_target = 1.0 if v_talking else 0.0
+        self.voice_duck += (v_target - self.voice_duck) * min(1.0, dt * (9.0 if v_talking else 2.2))
+        sub_active = (
+            (self.al_stalker_sub_src is not None and self.al_stalker_sub_src.is_playing())
+            or (self.al_run_boom_src is not None and self.al_run_boom_src.is_playing())
+        )
+        s_target = 1.0 if sub_active else 0.0
+        self.sub_duck += (s_target - self.sub_duck) * min(1.0, dt * (11.0 if sub_active else 1.8))
         fade = min(1.0, t / 1.8) * (0.0 if (muted or not active) else master * OUTPUT_GAIN)
         self.master = fade
         self.mute = fade <= 0.0
@@ -681,18 +873,41 @@ class WinterSoundscape:
         rtd = max(0.0, min(1.0, float(red_tree_dark)))
         # Standing beneath the Red Tree or entering Cold Rain trims generic wind so the rich rain/space audio shines!
         hush = (1.0 - quiet_snow * 0.48) * (1.0 - rt_near * 0.42) * (1.0 - rain * 0.45)
-        duck = 1.0 - self.step_duck * 0.20
+        # Dynamic bed ducking: carves clean headroom (~2.5-3.5 dB) when Sarah speaks, stalkers step closely, or heavy 808 sub-drops hit!
+        bed_duck = (
+            (1.0 - self.step_duck * 0.18)
+            * (1.0 - self.voice_duck * 0.28)
+            * (1.0 - self.stalker_step_duck * 0.22)
+        )
+        low_duck = bed_duck * (1.0 - self.sub_duck * 0.32)
 
-        # 1. Directional Upwind Air & Snowstorm Powder
+        # 1. Directional Upwind Air, Snowstorm Powder & Real Heavy-Bass Howling Storm (505999) + Cabin Window Draft (69512)
         self.al_air_up.set_position(p - wdir * 4.5 + np.array([0.0, 0.35, 0.0]))
         self.al_air_back.set_position(p + wdir * 8.0 + np.array([0.0, 0.2, 0.0]))
         self.al_powder.set_position(p - wdir * 3.2 + np.array([0.0, -0.35, 0.0]))
 
-        air_lvl = (0.14 + gust * 0.42) * (1.0 - shelter * 0.72) * (1.0 - ice_fog * 0.14) * hush * duck * wind_gain
-        pow_lvl = (0.02 + gust * gust * 0.36) * (1.0 - shelter * 0.88) * (1.0 - rain * 0.88) * hush * duck * wind_gain
-        self.al_air_up.set_gain(air_lvl * 0.82)
-        self.al_air_back.set_gain(air_lvl * 0.28)
+        air_lvl = (0.12 + gust * 0.36) * (1.0 - shelter * 0.76) * (1.0 - ice_fog * 0.14) * hush * low_duck * wind_gain
+        pow_lvl = (0.02 + gust * gust * 0.32) * (1.0 - shelter * 0.88) * (1.0 - rain * 0.88) * hush * bed_duck * wind_gain
+        self.al_air_up.set_gain(air_lvl * 0.78)
+        self.al_air_back.set_gain(air_lvl * 0.26)
         self.al_powder.set_gain(pow_lvl)
+
+        in_cabin = (biome_id == 3) and (shelter > 0.35)
+        if self.al_storm_howl is not None:
+            # Real deep-bass howling winter storm swells during Whiteout, strong gusts & exposed Alpine Ridge!
+            ridge_boost = 0.22 if biome_id == 2 else 0.0
+            storm_drive = max(float(whiteout), max(0.0, gust - 0.22) * 1.15 + ridge_boost)
+            storm_drive = max(0.0, min(1.0, storm_drive))
+            storm_shelter = 1.0 - shelter * 0.68
+            storm_g = 0.54 * storm_drive * storm_shelter * (1.0 - quiet_snow * 0.60) * (1.0 - rtd * 0.58) * low_duck * wind_gain
+            self.al_storm_howl.set_gain(storm_g)
+
+        if self.al_window_wind is not None:
+            # Haunting cabin window/eave whistling draft when sheltered inside Timber Outpost, plus eerie Alpine/Night whistle!
+            cabin_draft = shelter * (0.28 + 0.52 * max(gust, float(whiteout), rain * 0.65)) if biome_id == 3 else 0.0
+            ridge_whistle = (0.26 * max(0.0, gust - 0.28) + 0.14 * float(aurora)) if biome_id == 2 else (0.10 * float(aurora) * max(0.0, gust - 0.15))
+            win_g = max(cabin_draft, ridge_whistle) * (1.0 - rtd * 0.62) * bed_duck * max(0.55, wind_gain)
+            self.al_window_wind.set_gain(min(0.72, win_g))
 
         # 2. Moving 3D Wind-Gust Sweep Front
         if active and gust > 0.14 and quiet_snow < 0.7:
@@ -731,36 +946,52 @@ class WinterSoundscape:
             else:
                 src.set_gain(0.0)
 
-        # 4. FULL-RANGE UNMODIFIED Cold Rain + Dark Forest Horror Ambience!
-        # Head-relative stereo plays the entire 152.8s track completely untouched (full 20Hz-20kHz, full dynamic range).
-        in_cabin = (biome_id == 3) and (shelter > 0.35)
+        # 4. Balanced Multi-Layer Real Cold Rain + Dark Forest Horror Ambience (zero clipping, true shelter acoustics!)
+        squall_wave = 0.76 + 0.24 * math.sin(t * 0.21 + float(p[0]) * 0.025) * math.cos(t * 0.13 - float(p[2]) * 0.02)
+        rt_rain_keep = 1.0 - rtd * 0.45
         if self.al_rain_horror is not None:
-            # Gentle shelter attenuation inside cabin only; NEVER oscillated, NEVER enveloped, NEVER limited!
-            rt_rain_keep = 1.0 - rtd * 0.42
-            rain_horror_gain = 1.25 * rain * (1.0 - shelter * 0.26) * rt_rain_keep
+            # Peak of rain_horror.wav is -0.5 dBFS (0.94); 0.78 keeps rich full-range weight with safe bus headroom!
+            # Real acoustic shelter muffling inside the cabin lets wood-roof rain & window draft shine!
+            rain_horror_gain = 0.78 * rain * (1.0 - shelter * 0.56) * rt_rain_keep * low_duck
             self.al_rain_horror.set_gain(rain_horror_gain)
-            # Keep legacy foreground drizzle & cabin roof subtle so they complement without ever masking rain_horror!
-            self.al_rain.set_position(p - wdir * 2.2 + np.array([0.0, 2.8, 0.0]))
-            self.al_rain.set_gain(0.24 * rain * (1.0 - shelter * 0.72) * env_gain)
-            if self.al_rain_far is not None:
-                self.al_rain_far.set_gain(0.0)
-            if self.al_rain_reflect is not None:
-                self.al_rain_reflect.set_gain(0.0)
-        else:
-            squall_wave = 0.68 + 0.32 * math.sin(t * 0.21 + float(p[0]) * 0.025) * math.cos(t * 0.13 - float(p[2]) * 0.02)
-            self.al_rain.set_position(p - wdir * 2.2 + np.array([0.0, 2.8, 0.0]))
-            self.al_rain.set_gain(0.74 * rain * squall_wave * (1.0 - shelter * 0.68) * env_gain)
+            self.al_rain.set_position(p - wdir * 2.2 + np.array([0.0, 2.5, 0.0]))
+            self.al_rain.set_gain(0.56 * rain * squall_wave * (1.0 - shelter * 0.78) * rt_rain_keep * bed_duck * env_gain)
             if self.al_rain_far is not None:
                 self.al_rain_far.set_position(p - wdir * 12.0 + np.array([0.0, 4.5, 0.0]))
-                self.al_rain_far.set_gain(0.58 * rain * (1.0 - shelter * 0.48) * env_gain)
+                self.al_rain_far.set_gain(0.24 * rain * (1.0 - shelter * 0.52) * rt_rain_keep * bed_duck * env_gain)
             if self.al_rain_reflect is not None:
                 refl_env = 0.28 if biome_id == 1 else (0.72 if biome_id == 2 else 0.85)
                 self.al_rain_reflect.set_position(p + wdir * 4.5 + np.array([0.0, 1.4, 0.0]))
-                self.al_rain_reflect.set_gain(0.46 * rain * refl_env * (1.0 - shelter * 0.55) * env_gain)
+                self.al_rain_reflect.set_gain(0.22 * rain * refl_env * (1.0 - shelter * 0.65) * rt_rain_keep * bed_duck * env_gain)
+        else:
+            self.al_rain.set_position(p - wdir * 2.2 + np.array([0.0, 2.5, 0.0]))
+            self.al_rain.set_gain(0.68 * rain * squall_wave * (1.0 - shelter * 0.78) * bed_duck * env_gain)
+            if self.al_rain_far is not None:
+                self.al_rain_far.set_position(p - wdir * 12.0 + np.array([0.0, 4.5, 0.0]))
+                self.al_rain_far.set_gain(0.46 * rain * (1.0 - shelter * 0.55) * bed_duck * env_gain)
+            if self.al_rain_reflect is not None:
+                refl_env = 0.28 if biome_id == 1 else (0.72 if biome_id == 2 else 0.85)
+                self.al_rain_reflect.set_position(p + wdir * 4.5 + np.array([0.0, 1.4, 0.0]))
+                self.al_rain_reflect.set_gain(0.38 * rain * refl_env * (1.0 - shelter * 0.65) * bed_duck * env_gain)
 
-        self.al_rain_roof.set_position((0.0, float(p[1]) + 2.4, 0.4) if biome_id == 3 else (float(p[0]), float(p[1]) + 4.0, float(p[2])))
-        roof_gain = (0.52 * shelter if in_cabin else (0.20 * max(0.0, 1.0 - math.hypot(float(p[0]), float(p[2])) / 16.0) if biome_id == 3 else 0.0))
-        self.al_rain_roof.set_gain(roof_gain * rain * env_gain)
+        # Intimate outdoors-only close rain-on-hood/jacket stereo patter (114521) — vanishes immediately under roof/canopy!
+        if self.al_rain_hood is not None:
+            exposed = max(0.0, 1.0 - shelter) ** 1.8
+            self.al_rain_hood.set_gain(0.30 * rain * squall_wave * exposed * rt_rain_keep * bed_duck * env_gain)
+
+        # Real heavy timber roof/dock rain (810692): Timber Outpost cabin roof/porch AND Frozen Lake wooden dock!
+        if biome_id == 3:
+            self.al_rain_roof.set_position((0.0, float(p[1]) + 2.4, 0.4))
+            outpost_d = math.hypot(float(p[0]), float(p[2]))
+            roof_gain = 0.66 * shelter if in_cabin else 0.26 * max(0.0, 1.0 - outpost_d / 16.0)
+        elif biome_id == 1:
+            dock_d = math.hypot(float(p[0]) - 11.0, float(p[2]) + 210.7)
+            self.al_rain_roof.set_position((11.0, LAKE_LEVEL + 0.5, -210.7))
+            roof_gain = 0.42 * max(0.0, 1.0 - dock_d / 14.0)
+        else:
+            self.al_rain_roof.set_position((float(p[0]), float(p[1]) + 4.0, float(p[2])))
+            roof_gain = 0.0
+        self.al_rain_roof.set_gain(roof_gain * rain * rt_rain_keep * bed_duck * env_gain)
 
         # 5. Overhead Aurora Borealis
         look_up = max(0.0, float(basis[1, 2]))
@@ -805,15 +1036,13 @@ class WinterSoundscape:
             else:
                 self.al_radio.set_gain(0.0)
 
-        # 5d. Red Tree Space-Horror Track (EXACTLY ONE of the two tracks, full-range, UN-LIMITED & UN-ENVELOPED!)
-        # Bleeds in smoothly as you walk close to the Red Tree, and commands the full soundstage in Dark Mode!
+        # 5d. Red Tree Space-Horror Track + Heavy Zimmer Sub-Bass Looming Pulse!
         if self.al_redtree:
             sel = int(red_tree_track) % len(self.al_redtree)
-            # Presence driven by EITHER walking close to the Red Tree OR staring/Dark Mode!
             rt_drive = max(rtd, rt_near * 0.58)
             for idx, s_rt in enumerate(self.al_redtree):
                 if idx == sel and rt_drive > 0.005:
-                    target_g = 1.32 * rt_drive * max(0.85, env_gain)
+                    target_g = 1.06 * rt_drive * max(0.85, env_gain) * (1.0 - self.voice_duck * 0.20)
                     if not s_rt.is_playing():
                         s_rt.play()
                     s_rt.set_gain(target_g)
@@ -823,42 +1052,70 @@ class WinterSoundscape:
                         s_rt.stop()
             self.redtree_active_idx = sel if rt_drive > 0.005 else -1
             if rtd > 0.05:
-                # Eerie vacuum hush on normal outdoor wind while the space horror track takes over
                 hush_rt = 1.0 - rtd * 0.74
-                self.al_air_up.set_gain(air_lvl * 0.82 * hush_rt)
-                self.al_air_back.set_gain(air_lvl * 0.28 * hush_rt)
+                self.al_air_up.set_gain(air_lvl * 0.78 * hush_rt)
+                self.al_air_back.set_gain(air_lvl * 0.26 * hush_rt)
                 self.al_powder.set_gain(pow_lvl * hush_rt)
 
-        # 5e. Per-roamer 3D spatial mumbling (forward when roaming, BACKWARD when converging/staring in Dark Mode!)
+        # Heavy brooding sub-bass foundation during Red Tree stare build-up & Dark Mode (Zimmer / Little Nightmares rule)
+        if self.al_redtree_sub is not None:
+            stare_u = max(0.0, min(1.0, float(red_tree_stare)))
+            sub_drive = max(rtd * 0.85, stare_u * 0.72, rt_near * 0.36)
+            if sub_drive > 0.01:
+                if not self.al_redtree_sub.is_playing():
+                    self.al_redtree_sub.play()
+                self.al_redtree_sub.set_gain(0.68 * sub_drive * (1.0 - self.sub_duck * 0.35) * max(0.80, env_gain))
+            else:
+                self.al_redtree_sub.set_gain(0.0)
+                if self.al_redtree_sub.is_playing():
+                    self.al_redtree_sub.stop()
+
+        # 5e. Per-roamer 3D spatial mumbling (forward + occasional reversed pre-Dark-Mode, full backward chorus in Dark Mode!)
         self.update_roamers(roamers, pos, dark_mode=bool(dark_mode_converge), active=active, muted=muted)
 
         if self.mute:
             return
 
-        # 6. 3D Spatial Rain Droplets
+        # 6. 3D Spatial Real Field-Recorded Water Droplets (anchored to cabin eaves, wooden dock & spruce/pine crowns!)
         if rain > 0.08 and self.al_droplets and self.age >= self.next_droplet:
             src = self.drop_pool[self.drop_pool_idx]
             self.drop_pool_idx = (self.drop_pool_idx + 1) % len(self.drop_pool)
             src.stop()
-            src.set_buffer(self.rng.choice(self.al_droplets))
-            if biome_id == 3 and math.hypot(float(p[0]), float(p[2])) < 15.0:
-                dpos = (self.rng.uniform(-4.8, 4.8), float(p[1]) - 0.6 + self.rng.uniform(0.0, 1.6), 5.8 + self.rng.uniform(-0.35, 0.35))
-                dgain = 0.44 * rain * env_gain
-            elif trees and self.rng.random() < 0.65:
+            # Choose material-matched real field-recorded droplet bank:
+            #   0..3: icy foliage ticks (413854), 4..8: close cloth/slush drops (114521), 9..11: woody eave/dock drops (810692)
+            outpost_near = (biome_id == 3) and (math.hypot(float(p[0]), float(p[2])) < 14.0)
+            dock_near = (biome_id == 1) and (math.hypot(float(p[0]) - 11.0, float(p[2]) + 210.7) < 12.0)
+            if outpost_near and (not in_cabin or self.rng.random() < 0.55):
+                buf = self.al_droplets[self.rng.randint(9, min(11, len(self.al_droplets) - 1))]
+                dpos = (self.rng.uniform(-4.8, 4.8), float(p[1]) - 0.5 + self.rng.uniform(0.0, 1.4), 5.8 + self.rng.uniform(-0.30, 0.30))
+                dgain = 0.54 * rain * (0.42 if in_cabin else 1.0) * bed_duck * env_gain
+            elif dock_near:
+                buf = self.al_droplets[self.rng.randint(9, min(11, len(self.al_droplets) - 1))]
+                dpos = (11.0 + self.rng.uniform(-2.2, 2.2), LAKE_LEVEL + 0.45, -210.7 + self.rng.uniform(-4.5, 4.5))
+                dgain = 0.52 * rain * bed_duck * env_gain
+            elif trees and not in_cabin and self.rng.random() < 0.65:
+                buf = self.al_droplets[self.rng.randint(0, min(8, len(self.al_droplets) - 1))]
                 tx, ty, tz, _ = self.rng.choice(trees)
-                dpos = (tx + self.rng.uniform(-2.0, 2.0), max(0.2, float(p[1]) + self.rng.uniform(-1.0, 1.8)), tz + self.rng.uniform(-2.0, 2.0))
-                dgain = 0.34 * rain * env_gain
-            else:
+                dpos = (tx + self.rng.uniform(-1.8, 1.8), max(0.3, float(p[1]) + self.rng.uniform(-0.8, 1.8)), tz + self.rng.uniform(-1.8, 1.8))
+                dgain = 0.48 * rain * bed_duck * env_gain
+            elif not in_cabin:
+                buf = self.al_droplets[self.rng.randint(0, min(8, len(self.al_droplets) - 1))]
                 ang = self.rng.uniform(0.0, math.tau)
-                r = self.rng.uniform(1.3, 5.5)
-                dpos = (float(p[0]) + math.cos(ang) * r, float(p[1]) - 1.3 + self.rng.uniform(0.0, 0.7), float(p[2]) + math.sin(ang) * r)
-                dgain = 0.28 * rain * (1.0 - shelter * 0.55) * env_gain
-            src.set_position(dpos)
-            src.set_gain(dgain)
-            src.set_pitch(self.rng.uniform(0.84, 1.20))
-            src.play()
-            self.droplet_events += 1
-            self.next_droplet = self.age + self.rng.uniform(0.14, 0.46) / max(0.25, rain)
+                r = self.rng.uniform(1.1, 6.2)
+                dpos = (float(p[0]) + math.cos(ang) * r, float(p[1]) - 1.2 + self.rng.uniform(0.0, 0.6), float(p[2]) + math.sin(ang) * r)
+                dgain = 0.42 * rain * (1.0 - shelter * 0.65) * bed_duck * env_gain
+            else:
+                dgain = 0.0
+                buf = self.al_droplets[0]
+                dpos = (0.0, 0.0, 0.0)
+            if dgain > 0.01:
+                src.set_buffer(buf)
+                src.set_position(dpos)
+                src.set_gain(dgain)
+                src.set_pitch(self.rng.uniform(0.90, 1.12))
+                src.play()
+                self.droplet_events += 1
+            self.next_droplet = self.age + self.rng.uniform(0.09, 0.28) / max(0.25, rain)
 
         # 7. Real Frozen Lake Thermal Ice Fractures
         if biome_id == 1 and self.al_ice_crack:

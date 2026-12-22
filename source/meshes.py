@@ -132,11 +132,12 @@ class _MeshBuilder:
         for p, n in ((p0, n0), (p1, n1), (p2, n2)):
             sw = float(sway(p)) if callable(sway) else float(sway)
             sn = float(snow(p, n)) if callable(snow) else float(snow)
+            c = col(p, n) if callable(col) else col
             self.v.append((
                 float(p[0]), float(p[1]), float(p[2]),
                 float(n[0]), float(n[1]), float(n[2]),
                 sn, sw, float(mat),
-                float(col[0]), float(col[1]), float(col[2]),
+                float(c[0]), float(c[1]), float(c[2]),
             ))
         self.i.extend((base, base + 1, base + 2))
 
@@ -728,18 +729,32 @@ def build_figure_mesh():
 
 
 def build_red_tree_mesh(seed: int = 909):
-    """Uncanny tall crimson-red winter spruce/pine (~11.6 m tall, zero snow clinging, mat=5.0)."""
+    """Uncanny tall multi-shade crimson/oxblood/garnet winter spruce (~11.6 m tall, zero snow clinging, mat=5.0)."""
     rng = np.random.default_rng(seed)
     mb = _MeshBuilder()
     height = 11.6
-    bark = (0.065, 0.032, 0.036)
-    crimson_a = (0.58, 0.042, 0.052)
-    crimson_b = (0.44, 0.028, 0.038)
+
+    # Multi-tone charred mahogany/ironwood bark (dark root crevices -> weathered blood-stained trunk)
+    def bark_col(p, n):
+        hf = max(0.0, min(1.0, float(p[1]) / height))
+        ang_var = 0.5 + 0.5 * math.sin(math.atan2(float(p[2]), float(p[0]) + 1e-5) * 3.0 + float(p[1]) * 1.4)
+        return (
+            0.036 + 0.052 * hf + 0.016 * ang_var,
+            0.012 + 0.018 * hf + 0.005 * ang_var,
+            0.015 + 0.019 * hf + 0.006 * ang_var,
+        )
+
+    # Rich multi-stop red palette (matching organic conifer depth instead of one flat red!):
+    #   oxblood/black-cherry cores & lower brooding boughs -> deep wine-garnet mid-tiers -> vivid blood-crimson outer tips
+    pal_oxblood = np.array((0.105, 0.008, 0.015), dtype=float)
+    pal_wine    = np.array((0.235, 0.014, 0.025), dtype=float)
+    pal_garnet  = np.array((0.385, 0.022, 0.032), dtype=float)
+    pal_crimson = np.array((0.585, 0.038, 0.044), dtype=float)
 
     def sway_fn(p):
         return max(0.0, (p[1] / height)) ** 1.65
 
-    mb.add_tapered_cylinder(-0.8, height * 0.88, 0.35, 0.06, 7, 0.0, sway_fn, 1.0, bark)
+    mb.add_tapered_cylinder(-0.8, height * 0.88, 0.35, 0.06, 7, 0.0, sway_fn, 1.0, bark_col)
     tiers = 8
     for ti in range(tiers):
         f = ti / (tiers - 1)
@@ -748,22 +763,62 @@ def build_red_tree_mesh(seed: int = 909):
         outer_r = (3.15 * (1.0 - f * 0.76)) * rng.uniform(0.92, 1.08)
         lobes = 7 if ti < 4 else (6 if ti < 6 else 5)
         rot = ti * 0.71 + rng.uniform(-0.2, 0.2)
-        col = crimson_a if ti % 2 == 0 else crimson_b
         apex = (rng.uniform(-0.10, 0.10), y_top, rng.uniform(-0.10, 0.10))
         under = (0.0, y_base + 0.22, 0.0)
+
+        # Tier base palette shifts organically from dark brooding oxblood/wine below to richer garnet/crimson above
+        tier_base = pal_wine * (1.0 - f * 0.55) + pal_garnet * (0.45 + f * 0.55)
         ring_pts = []
+        ring_shades = []
         for s in range(lobes * 2):
             a = rot + s * math.pi / lobes
             is_tip = (s % 2) == 0
             rad = outer_r * (rng.uniform(0.92, 1.12) if is_tip else rng.uniform(0.50, 0.62))
             droop = -0.44 * (1.0 - f * 0.50) if is_tip else 0.10
             ring_pts.append((math.cos(a) * rad, y_base + droop, math.sin(a) * rad))
+            # Per-lobe rich shade variation: deep oxblood recesses between lobes, garnet/crimson outer needle tips!
+            if is_tip:
+                t_tip = rng.uniform(0.18, 0.96) * (0.58 + 0.42 * f)
+                sh = tier_base * (1.0 - t_tip) + pal_crimson * t_tip
+                # Occasional brooding dark-wine bough tips for natural multi-shade contrast
+                if rng.random() < 0.28:
+                    sh = sh * 0.58 + pal_oxblood * 0.42
+            else:
+                # Deep inner lobe cleft stays dark dried-blood oxblood
+                t_in = rng.uniform(0.55, 0.92)
+                sh = pal_oxblood * t_in + pal_wine * (1.0 - t_in)
+            ring_shades.append(sh)
+
+        core_col = pal_oxblood * (0.72 - 0.22 * f) + pal_wine * (0.28 + 0.22 * f)
+        under_core = pal_oxblood * 0.48
         for s in range(len(ring_pts)):
             p0 = ring_pts[s]
             p1 = ring_pts[(s + 1) % len(ring_pts)]
-            mb.add_tri(apex, p1, p0, 0.0, sway_fn, 5.0, col)
-            mb.add_tri(under, p0, p1, 0.0, sway_fn, 5.0, (col[0] * 0.52, col[1] * 0.45, col[2] * 0.45))
-    mb.add_tapered_cylinder(height - 1.3, height + 0.50, 0.44, 0.02, 5, 0.0, sway_fn, 5.0, crimson_a)
+            c0 = ring_shades[s]
+            c1 = ring_shades[(s + 1) % len(ring_shades)]
+
+            def _top_col(p, n, _apex=apex, _p0=p0, _p1=p1, _core=core_col, _c0=c0, _c1=c1):
+                if abs(float(p[0]) - _apex[0]) < 1e-4 and abs(float(p[1]) - _apex[1]) < 1e-4 and abs(float(p[2]) - _apex[2]) < 1e-4:
+                    return _core
+                if abs(float(p[0]) - _p0[0]) < 1e-4 and abs(float(p[2]) - _p0[2]) < 1e-4:
+                    return _c0
+                return _c1
+
+            def _bot_col(p, n, _under=under, _p0=p0, _uc=under_core, _c0=c0, _c1=c1):
+                if abs(float(p[0]) - _under[0]) < 1e-4 and abs(float(p[1]) - _under[1]) < 1e-4 and abs(float(p[2]) - _under[2]) < 1e-4:
+                    return _uc
+                if abs(float(p[0]) - _p0[0]) < 1e-4 and abs(float(p[2]) - _p0[2]) < 1e-4:
+                    return _c0 * 0.42
+                return _c1 * 0.42
+
+            mb.add_tri(apex, p1, p0, 0.0, sway_fn, 5.0, _top_col)
+            mb.add_tri(under, p0, p1, 0.0, sway_fn, 5.0, _bot_col)
+
+    def crown_col(p, n):
+        u = max(0.0, min(1.0, (float(p[1]) - (height - 1.3)) / 1.8))
+        return pal_wine * (1.0 - u) + pal_crimson * u
+
+    mb.add_tapered_cylinder(height - 1.3, height + 0.50, 0.44, 0.02, 5, 0.0, sway_fn, 5.0, crown_col)
     return mb.finish()
 
 

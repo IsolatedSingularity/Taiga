@@ -96,26 +96,51 @@ void main(){
 
     // Cold rain / thaw: darkened soaked snow slush, reflective puddle sheen, & concentric splash rings
     if(rain > .005){
-        float hollowWet = smoothstep(.46, .74, n2(p.xz * 4.5));
-        float wet = rain * clamp(.28 + compression * .74 + hollowWet * .48, 0., 1.) * (1. - rockMask * .35);
-        col *= 1. - wet * .32;
-        vec3 reflTint = mix(vec3(.11, .15, .20), computeHaze(reflect(rd, n)), .52);
-        float fres = .02 + .98 * pow(1. - max(dot(n, -rd), 0.), 4.5);
-        col = mix(col, reflTint, wet * clamp(fres * .62, .03, .50));
-        vec3 halfV = normalize(keyDir - rd);
-        col += vec3(.22, .27, .32) * pow(max(dot(n, halfV), 0.), 110.) * wet * (0.35 + 0.65 * shadow);
-        // Multi-ring raindrop splash ripples on wet puddles & tracks
-        if(dist < 42.){
-            vec2 cell = floor(p.xz * 3.4);
-            vec2 jit = vec2(h21(cell + 3.1), h21(cell + 7.7)) - .5;
-            vec2 off = fract(p.xz * 3.4) - .5 - jit * .52;
-            float tick = fract(time * 2.15 + h21(cell));
-            float r = length(off);
-            float ring1 = exp(-pow((r - tick * .36) / .016, 2.));
-            float ring2 = exp(-pow((r - max(0., tick - 0.16) * .30) / .015, 2.)) * step(0.16, tick) * 0.55;
-            float splash = (ring1 + ring2) * (1. - tick) * step(.58, h21(cell + 11.));
-            col += vec3(.14, .19, .24) * splash * wet * detail;
+        float rainWet = rain * (1. - rockMask * .35);
+        float hollowWet = smoothstep(.42, .72, n2(p.xz * 3.2));
+        // Rain on snow reads as saturated grey slush everywhere, wettest in tracks and hollows.
+        float wet = rainWet * clamp(.58 + compression * .42 + hollowWet * .34, 0., 1.);
+        // Standing meltwater collects in gentle low-slope patches.
+        float pud = rainWet * smoothstep(.50, .70, n2(p.xz * .85 + 11.7)) * (1. - smoothstep(.08, .34, length(slope)));
+        col *= 1. - wet * .30;
+        col = mix(col, col * vec3(.80, .87, .96), wet * .55);
+
+        // Raindrop impact ripples. Everything is kept in cell units and the radius stays below the
+        // nearest cell edge (.5 - jitter), so rings never clip into visible square seams.
+        vec2 tilt = vec2(0.);
+        float ripGlint = 0.;
+        float ripWeight = max(pud, wet * .45);
+        if(dist < 38. && ripWeight > .02){
+            for(int layer = 0; layer < 2; layer++){
+                float S = layer == 0 ? 2.6 : 3.9;
+                vec2 q = p.xz * S + (layer == 0 ? vec2(0.) : vec2(.37, .71));
+                vec2 cell = floor(q);
+                vec2 jit = vec2(h21(cell + 3.1 + float(layer) * 9.), h21(cell + 7.7 + float(layer) * 5.)) - .5;
+                vec2 off = fract(q) - .5 - jit * .36;
+                float period = .5 + h21(cell + 21.) * .45;
+                float tick = fract(time / period + h21(cell));
+                float r = length(off);
+                float rad = tick * .30;
+                float w = .030 + tick * .02;
+                float ringA = exp(-pow((r - rad) / w, 2.));
+                float ringB = exp(-pow((r - max(0., tick - .22) * .26) / (w * .9), 2.)) * step(.22, tick) * .55;
+                float life = (1. - tick) * (1. - tick);
+                float on = step(.34, h21(cell + 11.3));
+                float rr = (ringA + ringB) * life * on;
+                vec2 radial = off / max(r, 1e-3);
+                tilt += radial * rr * .55;
+                ripGlint += rr;
+            }
         }
+        vec3 nw = normalize(n + vec3(tilt.x, 0., tilt.y));
+        vec3 reflTint = mix(vec3(.11, .15, .20), computeHaze(reflect(rd, nw)), .55);
+        float ndv = max(dot(nw, -rd), 0.);
+        float fres = .03 + .97 * pow(1. - ndv, 5.);
+        col = mix(col, reflTint, wet * clamp(fres * .85, .03, .60));
+        col = mix(col, reflTint * 1.08, pud * clamp(.32 + fres, 0., .88));
+        vec3 halfV = normalize(keyDir - rd);
+        col += vec3(.22, .27, .32) * pow(max(dot(nw, halfV), 0.), 110.) * max(wet * .8, pud) * (0.35 + 0.65 * shadow);
+        col += vec3(.17, .22, .28) * ripGlint * ripWeight * detail;
     }
 
     // View-dependent dynamic micro-crystal snow sparkle (crisp sparse diamond glints, never noisy!)

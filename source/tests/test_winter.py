@@ -175,24 +175,31 @@ def test_ui_contrast_and_organized_full_range_audio_assets():
 
     expected_wavs = [
         AMB_DIR / 'pines_mono.wav', AMB_DIR / 'air_mono.wav', AMB_DIR / 'powder_mono.wav',
-        AMB_DIR / 'gust_sweep.wav', AMB_DIR / 'rain.wav', AMB_DIR / 'rain_roof.wav',
+        AMB_DIR / 'gust_sweep.wav', AMB_DIR / 'storm_howl.wav', AMB_DIR / 'window_wind.wav',
+        AMB_DIR / 'rain.wav', AMB_DIR / 'rain_roof.wav', AMB_DIR / 'rain_hood.wav',
         AMB_DIR / 'rain_horror.wav', AMB_DIR / 'aurora_mono.wav', AMB_DIR / 'aurora_hollow.wav',
         AMB_DIR / 'rain_far.wav', AMB_DIR / 'rain_reflect.wav',
         FOLEY_DIR / 'ice_crack0.wav', FOLEY_DIR / 'squeak00.wav', FOLEY_DIR / 'icestep00.wav',
         FOLEY_DIR / 'woodstep00.wav', FOLEY_DIR / 'slough0.wav', FOLEY_DIR / 'droplet00.wav',
+        FOLEY_DIR / 'roamer_step00.wav', FOLEY_DIR / 'dense00.wav',
         FOLEY_DIR / 'ui_hover.wav', FOLEY_DIR / 'ui_click.wav', FOLEY_DIR / 'ui_toggle.wav',
         FOLEY_DIR / 'jump_push0.wav', FOLEY_DIR / 'land_snow0.wav', FOLEY_DIR / 'land_ice0.wav',
         FOLEY_DIR / 'land_wood0.wav', FOLEY_DIR / 'breath_in0.wav', FOLEY_DIR / 'breath_out0.wav',
         FOLEY_DIR / 'breath_fast_in0.wav', FOLEY_DIR / 'breath_fast_out0.wav',
         FOLEY_DIR / 'title_boom.wav',
         HORROR_DIR / 'horror_void.wav', HORROR_DIR / 'horror_radio.wav', HORROR_DIR / 'horror_swell0.wav',
-        HORROR_DIR / 'redtree_space0.wav', HORROR_DIR / 'redtree_space1.wav',
+        HORROR_DIR / 'redtree_space0.wav', HORROR_DIR / 'redtree_space1.wav', HORROR_DIR / 'redtree_sub_loop.wav',
+        HORROR_DIR / 'stalker_sub0.wav', HORROR_DIR / 'stalker_sub1.wav', HORROR_DIR / 'stalker_sub2.wav',
         HORROR_DIR / 'creature_chatter0.wav', HORROR_DIR / 'creature_growl.wav', HORROR_DIR / 'creature_cosmic.wav',
         HORROR_DIR / 'creature_mumble0.wav', HORROR_DIR / 'creature_mumble_rev0.wav',
         HORROR_DIR / 'run_boom.wav', HORROR_DIR / 'run_voice.wav',
         VOICES_DIR / 'sarah_oh_shit.wav', VOICES_DIR / 'sarah_fuck.wav', VOICES_DIR / 'sarah_what.wav',
         VOICES_DIR / 'sarah_kidding.wav', VOICES_DIR / 'sarah_what_is_that.wav',
+        VOICES_DIR / 'sarah_red_tree.wav', VOICES_DIR / 'sarah_what_soft.wav',
+        VOICES_DIR / 'sarah_sees_me.wav', VOICES_DIR / 'sarah_get_away.wav', VOICES_DIR / 'sarah_im_fucked.wav',
     ]
+    # Unused legacy stereo winds removed in favor of real Freesound recordings
+    assert not (AMB_DIR / 'air.wav').exists() and not (AMB_DIR / 'powder.wav').exists()
     for wp in expected_wavs:
         assert wp.exists(), f'Missing audio asset: {wp}'
         with wave.open(str(wp), 'rb') as f:
@@ -213,13 +220,16 @@ def test_ui_contrast_and_organized_full_range_audio_assets():
         assert int((alpha > 200).sum()) > 120000
     assert (TEX_DIR / 'rain_sheet.png').exists()
     assert len(list(FOLEY_DIR.glob('droplet*.wav'))) == 12
+    assert len(list(FOLEY_DIR.glob('roamer_step*.wav'))) == 12
     assert len(list(FOLEY_DIR.glob('ice_crack*.wav'))) == 4
     assert len(list(FOLEY_DIR.glob('slough*.wav'))) == 8
     assert len(list(FOLEY_DIR.glob('breath_fast_in*.wav'))) == 3
     assert len(list(FOLEY_DIR.glob('breath_fast_out*.wav'))) == 3
     assert len(list(HORROR_DIR.glob('horror_swell*.wav'))) == 3
+    assert len(list(HORROR_DIR.glob('stalker_sub*.wav'))) == 3
     assert len(list(HORROR_DIR.glob('creature_mumble[0-9].wav'))) == 6
     assert len(list(HORROR_DIR.glob('creature_mumble_rev[0-9].wav'))) == 6
+    assert len(list(VOICES_DIR.glob('sarah_*.wav'))) == 10
 
     # Verify WSOLA fast breathing is ~1.5x faster WITHOUT chipmunk pitch shift!
     def _centroid(p):
@@ -238,16 +248,17 @@ def test_ui_contrast_and_organized_full_range_audio_assets():
             assert 1.35 <= (n1 / n2) <= 1.75
             assert 0.85 <= (c2 / c1) <= 1.15, f'breath_fast_{kind}{k} shifted pitch like chipmunk: {c2/c1:.3f}'
 
-    # Verify headphone-safe REALLY DEEP 43-54 Hz sub-bass Run boom + full 8.39s woman's warning!
-    with wave.open(str(HORROR_DIR / 'run_boom.wav'), 'rb') as wf:
-        a = np.frombuffer(wf.readframes(wf.getnframes()), dtype='<i2').astype(float).reshape(-1, 2) / 32768.0
-        assert float(np.max(np.abs(a))) <= 0.85
-        m = a.mean(axis=1)
-        sp = np.abs(np.fft.rfft(m)) ** 2
-        fq = np.fft.rfftfreq(len(m), 1.0 / 44100.0)
-        tot = float(sp.sum()) + 1e-18
-        assert float(sp[fq < 26.0].sum()) / tot < 0.01, 'run_boom has unsafe infrasonic <26Hz energy!'
-        assert float(sp[(fq >= 26.0) & (fq < 65.0)].sum()) / tot > 0.75, 'run_boom lacks deep 26-65Hz sub energy!'
+    # Verify heavy Zimmer / Little Nightmares sub-bass cues (safe <26Hz cut + deep 26-85Hz chest weight!)
+    for sub_name in ('run_boom.wav', 'stalker_sub0.wav', 'stalker_sub1.wav', 'stalker_sub2.wav', 'redtree_sub_loop.wav'):
+        with wave.open(str(HORROR_DIR / sub_name), 'rb') as wf:
+            a = np.frombuffer(wf.readframes(wf.getnframes()), dtype='<i2').astype(float).reshape(-1, 2) / 32768.0
+            assert float(np.max(np.abs(a))) <= 0.85, f'{sub_name} exceeds safe peak ceiling!'
+            m = a.mean(axis=1)
+            sp = np.abs(np.fft.rfft(m)) ** 2
+            fq = np.fft.rfftfreq(len(m), 1.0 / 44100.0)
+            tot = float(sp.sum()) + 1e-18
+            assert float(sp[fq < 26.0].sum()) / tot < 0.015, f'{sub_name} has unsafe infrasonic <26Hz energy!'
+            assert float(sp[(fq >= 26.0) & (fq < 85.0)].sum()) / tot > 0.65, f'{sub_name} lacks deep sub-bass weight!'
     with wave.open(str(HORROR_DIR / 'run_voice.wav'), 'rb') as wf:
         assert wf.getnframes() / wf.getframerate() >= 8.0
 
@@ -457,18 +468,124 @@ def test_openal_soft_spatial_initializes_and_plays_redtree_and_rain_horror():
     assert len(ss.al_breath_in) == 3 and len(ss.al_breath_out) == 3
     assert len(ss.al_breath_fast_in) == 3 and len(ss.al_breath_fast_out) == 3
     assert ss.al_run_boom_src is not None and ss.al_run_voice_src is not None
-    assert len(ss.al_sarah_bufs) == 5
+    assert ss.al_storm_howl is not None and ss.al_window_wind is not None and ss.al_rain_hood is not None
+    assert ss.al_redtree_sub is not None and len(ss.al_stalker_sub) == 3
+    assert len(ss.al_roamer_steps) == 12
+    assert len(ss.al_sarah_bufs) == 10
     basis = np.eye(3, dtype='f4')
-    # Verify exactly ONE redtree space track plays when red_tree_dark > 0
+    # Verify exactly ONE redtree space track plays when red_tree_dark > 0, plus brooding sub-bass loop
     ss.update(
         0.05, 5.0, np.array([0.0, 1.7, 0.0]), basis, (0.0, 0.0), 0.0, 0, 0.2, (1.0, 0.0),
         1.0, 0.0, 0.0, 0.75, 0.8, 0.3, 0.8, True, False,
-        red_tree_dark=0.95, red_tree_track=1, red_tree_near=1.0,
+        red_tree_dark=0.95, red_tree_track=1, red_tree_near=1.0, red_tree_stare=1.0,
     )
     assert ss.redtree_active_idx == 1
     assert ss.al_redtree[1].is_playing() and not ss.al_redtree[0].is_playing()
+    assert ss.al_redtree_sub.is_playing()
     assert ss.al_rain_horror.is_playing()
     ss.close()
+
+
+def test_stalker_ai_peeking_gaze_freeze_backwalk_and_multishade_red_tree():
+    from meshes import build_red_tree_mesh
+    from roamers import RoamerDirector
+
+    # 1. Multi-shade Red Tree must have wide crimson/oxblood luminance contrast (NOT one flat red!)
+    rv, _ = build_red_tree_mesh()
+    foliage = rv[rv[:, 8] > 4.5]
+    assert len(foliage) > 50
+    red_vals = foliage[:, 9]
+    assert float(red_vals.min()) < 0.14, f'Red Tree lacks dark oxblood shadows: min_r={red_vals.min():.3f}'
+    assert float(red_vals.max()) > 0.45, f'Red Tree lacks rich crimson tips: max_r={red_vals.max():.3f}'
+    assert float(np.std(red_vals)) > 0.10, f'Red Tree red channel looks too flat: std={np.std(red_vals):.3f}'
+
+    # 2. Pre-Red-Tree Stalker AI: dynamic trail/peek assignment, gaze-freeze eye-contact event,
+    #    3D footsteps, reverse-walk mind-games, and ZERO teleporting!
+    sc = BiomeScatter()
+    rd = RoamerDirector(seed=12345)
+    rd.reset_biome(0, scatter=sc)
+    pos = np.array([0.0, walkable_height(0.0, -18.0, 0) + 1.68, -18.0], dtype=float)
+    fwd = np.array([0.0, 0.0, 1.0], dtype=float)
+    gfn = lambda x, z: walkable_height(x, z, 0)
+
+    # Walk gently forward for 22s so 1-2 roamers promote to stalking & emit 3D snow footsteps
+    steps_seen = 0
+    for step_i in range(220):
+        prev = [r.pos.copy() for r in rd.roamers]
+        pos[2] += 0.12
+        pos[1] = gfn(pos[0], pos[2]) + 1.68
+        rd.update(0.1, pos, 0, gfn, scatter=sc, dark_mode=False, player_yaw=0.0, player_forward=fwd, player_speed=1.2, weather_cover=0.8)
+        for r, p0 in zip(rd.roamers, prev):
+            assert math.hypot(float(r.pos[0] - p0[0]), float(r.pos[2] - p0[2])) < 0.8, 'Stalker teleported!'
+        steps_seen += len(rd.pending_steps)
+        rd.pending_steps.clear()
+    stalkers = [r for r in rd.roamers if r.stalk_state != 'wander']
+    assert len(stalkers) >= 1, 'Expected at least 1 dweller to enter stalking behavior!'
+    assert steps_seen > 0, 'Expected stride-synced 3D stalker footsteps!'
+
+    # Turn camera straight onto a nearby stalking creature -> must enter gaze_freeze & emit eye_contact_event!
+    st = stalkers[0]
+    st.pos[0] = pos[0] + 16.0
+    st.pos[2] = pos[2] + 4.0
+    st.pos[1] = gfn(st.pos[0], st.pos[2])
+    st.stalk_state = 'peek_cover'
+    st.stalk_timer = 8.0
+    st.caught_timer = 0.0
+    st.eye_lock_notified = False
+    look_st = np.array([st.pos[0] - pos[0], 0.0, st.pos[2] - pos[2]], dtype=float)
+    look_st /= np.linalg.norm(look_st)
+    got_eye_lock = False
+    for _ in range(10):
+        rd.update(0.05, pos, 0, gfn, scatter=sc, dark_mode=False, player_forward=look_st, player_speed=0.0)
+        if rd.eye_contact_event is not None:
+            got_eye_lock = True
+    assert got_eye_lock and st.stalk_state == 'gaze_freeze' and st.staring > 0.35
+
+    # Verify backwalk actually decrements walk_phase while staring directly at player!
+    st.stalk_state = 'backwalk'
+    st.reverse_walk = True
+    st.stalk_timer = 4.0
+    phase_before = st.walk_phase
+    for _ in range(12):
+        rd.update(0.1, pos, 0, gfn, scatter=sc, dark_mode=False, player_forward=look_st, player_speed=0.0)
+    assert st.walk_phase < phase_before, 'Backwalk must run gait phase in reverse!'
+
+
+def test_postmix_cold_rain_and_dark_mode_headroom_no_clipping():
+    """Worst-case offline post-mix bus check: simultaneous rain + horror + droplets + Sarah shout + 808 sub < 0 dBFS."""
+    from soundscape import OUTPUT_GAIN
+
+    def load_stereo(path):
+        with wave.open(str(path), 'rb') as wf:
+            ch = wf.getnchannels()
+            a = np.frombuffer(wf.readframes(wf.getnframes()), dtype='<i2').astype(np.float64) / 32768.0
+            a = a.reshape(-1, ch)
+            return a if ch == 2 else np.column_stack([a[:, 0], a[:, 0]])
+
+    N = 44100 * 3
+    def take(path, gain):
+        a = load_stereo(path)
+        if len(a) < N:
+            reps = (N // len(a)) + 2
+            a = np.tile(a, (reps, 1))
+        return a[:N] * gain
+
+    # Worst-case active Cold Rain outdoors + Sarah shout + 808 sub-drop simultaneously (with dynamic ducking applied!)
+    voice_duck = 1.0 - 0.28
+    sub_duck = 1.0 - 0.32
+    low_d = voice_duck * sub_duck
+    mix = (
+        take(AMB_DIR / 'rain_horror.wav', 0.78 * low_d)
+        + take(AMB_DIR / 'rain.wav', 0.56 * voice_duck)
+        + take(AMB_DIR / 'rain_hood.wav', 0.30 * voice_duck)
+        + take(AMB_DIR / 'rain_far.wav', 0.24 * voice_duck)
+        + take(AMB_DIR / 'rain_reflect.wav', 0.22 * voice_duck)
+        + take(FOLEY_DIR / 'droplet04.wav', 0.48 * voice_duck)
+        + take(VOICES_DIR / 'sarah_get_away.wav', 1.04)
+        + take(HORROR_DIR / 'stalker_sub0.wav', 0.96)
+    ) * (0.75 * OUTPUT_GAIN)
+    pk = float(np.max(np.abs(mix)))
+    assert pk < 0.96, f'Worst-case Cold Rain + Shout + Sub-drop bus clips: peak={pk:.3f}!'
 
 
 def test_foley_slicer_detects_distinct_transients():

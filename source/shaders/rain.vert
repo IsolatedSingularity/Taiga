@@ -12,6 +12,14 @@ uniform vec3 lanternPos;
 uniform float lanternIntensity;
 #include "biome_terrain.glsl"
 
+// Instance layout (must match RAIN_NEAR_COUNT / RAIN_MID_COUNT / RAIN_EAVE_START in snow.py):
+//   [0, NEAR)        dense close-range streaks (18 m box around the camera)
+//   [NEAR, MID_END)  thin mid-range streaks (64 m box) that build depth and the sense of a rain field
+//   [EAVE_START, ..) Timber Outpost eave drips
+#define RAIN_NEAR 1700
+#define RAIN_MID_END 3000
+#define RAIN_EAVE_START 3000
+
 in vec2 corner;
 out vec2 dropUV;
 out float opacity, eyeDistance, lanternGlint, halfWidthPx, segLenPx;
@@ -28,7 +36,8 @@ void main(){
     int iid = gl_InstanceID;
     float id = float(iid);
 
-    bool isEaveDrip = (biomeId == 3 && iid >= 950);
+    bool isEaveDrip = (biomeId == 3 && iid >= RAIN_EAVE_START);
+    bool isMid = (iid >= RAIN_NEAR && iid < RAIN_MID_END);
     vec3 p;
     vec3 vel;
     float shutter;
@@ -37,7 +46,7 @@ void main(){
 
     if(isEaveDrip){
         // Slow glistening water droplets dripping off the Timber Outpost front eaves
-        float eid = float(iid - 950);
+        float eid = float(iid - RAIN_EAVE_START);
         float rx = (rnd(eid + 11.) - 0.5) * 10.6;
         float rz = 6.22 + (rnd(eid + 47.) - 0.5) * 0.20;
         float fall = 5.2 + rnd(eid + 83.) * 1.8;
@@ -47,27 +56,27 @@ void main(){
         float sway = (eaveTop - dropY) * 0.025;
         p = vec3(outpostCenter.x + rx + wind.x * sway, dropY, outpostCenter.z + rz + wind.y * sway);
         vel = vec3(wind.x * 0.20, -fall, wind.y * 0.20);
-        shutter = 0.011;
-        corePx = 1.02;
-        baseAlpha = 0.56;
+        shutter = 0.013;
+        corePx = 0.85;
+        baseAlpha = 0.68;
     } else {
-        // Sparse close-range foreground glistening droplets ONLY (1.5..8.5m), matching 3D cylinder squalls!
-        float box = 16.0;
-        float halfBox = 8.0;
+        float box = isMid ? 64.0 : 18.0;
+        float halfBox = box * 0.5;
         vec2 drift = wind * 2.25;
-        float fall = 13.8 + rnd(id + 31.) * 2.4;
+        float fall = 13.2 + rnd(id + 31.) * 2.8;
         vec2 xz = vec2(rnd(id + 1.), rnd(id + 391.)) * box + drift * time;
         xz = camera.xz + mod(xz - camera.xz + halfBox, box) - halfBox;
-        float ySpan = 12.0;
-        float y = camera.y - 2.0 + mod(rnd(id + 791.) * ySpan - time * fall - camera.y, ySpan);
+        float ySpan = isMid ? 30.0 : 14.0;
+        float y = camera.y - 3.0 + mod(rnd(id + 791.) * ySpan - time * fall - camera.y, ySpan);
         p = vec3(xz.x, y, xz.y);
         vel = vec3(drift.x, -fall, drift.y);
-        shutter = 0.014 + rnd(id + 17.) * 0.004;
-        corePx = 0.82;
-        // Weight foreground drop visibility by the EXACT same world-space squall concentration field!
+        // Natural ~1/60s streak smear sized cleanly for retro internal pixel grid!
+        shutter = (isMid ? 0.020 : 0.018) + rnd(id + 17.) * 0.005;
+        corePx = isMid ? 0.62 : 0.78;
+        // Weight visibility by the same world-space squall concentration field the rain sheets use.
         float sq = textureLod(cloudVolume, vec3((p.xz - windTravel * 1.45) * 0.015, time * 0.022), 0.0).r;
-        float conc = mix(0.20, 1.35, smoothstep(0.26, 0.78, sq));
-        baseAlpha = 0.38 * conc;
+        float conc = mix(0.22, 1.42, smoothstep(0.24, 0.76, sq));
+        baseAlpha = (isMid ? 0.36 : 0.55) * conc;
     }
 
     // Exact 3D perspective head-to-tail projection
@@ -94,20 +103,19 @@ void main(){
     vec2 dirPx = segLen > 0.001 ? segPx / segLen : vec2(0.0, -1.0);
     vec2 perpPx = vec2(-dirPx.y, dirPx.x);
 
-    // Clamp max screen streak length so near drops stay graceful & realistic
-    float maxPx = isEaveDrip ? 22.0 : 66.0;
+    // Clamp max retro-pixel streak length so near drops stay graceful & crisp
+    float maxPx = isEaveDrip ? 13.0 : 44.0;
     vec4 useT = clipT;
     if(segLen > maxPx){
         useT = mix(clipH, clipT, maxPx / segLen);
         segLen = maxPx;
-    } else if(segLen < 3.5){
-        vec2 push = dirPx * (3.5 / resolution) * clipH.w;
+    } else if(segLen < 2.6){
+        vec2 push = dirPx * (2.6 / resolution) * clipH.w;
         useT = clipH - vec4(push * 2.0, 0.0, 0.0);
-        segLen = 3.5;
+        segLen = 2.6;
     }
 
-    // Generous 2.6px quad half-width -> rain.frag computes exact sub-pixel antialiased needle (ZERO dashed pixels!)
-    float quadHalfPx = max(2.4, corePx * 2.8);
+    float quadHalfPx = max(1.15, corePx * 1.9);
     float tAlong = corner.y * 0.5 + 0.5;
     vec4 clipPos = mix(useT, clipH, tAlong);
     vec2 offNdc = perpPx * (corner.x * quadHalfPx * 2.0 / resolution);
@@ -119,8 +127,8 @@ void main(){
     segLenPx = segLen;
     eyeDistance = length(p - camera);
 
-    float nearFade = isEaveDrip ? smoothstep(0.65, 1.5, eyeDistance) : smoothstep(1.8, 4.2, eyeDistance);
-    float farFade = 1.0 - smoothstep(isEaveDrip ? 14.0 : 18.0, isEaveDrip ? 24.0 : 38.0, eyeDistance);
+    float nearFade = isEaveDrip ? smoothstep(0.65, 1.5, eyeDistance) : smoothstep(1.4, 3.6, eyeDistance);
+    float farFade = 1.0 - smoothstep(isEaveDrip ? 14.0 : (isMid ? 38.0 : 17.0), isEaveDrip ? 24.0 : (isMid ? 62.0 : 36.0), eyeDistance);
     float groundMask = smoothstep(-0.02, 0.16, p.y - walkableHeight(p.xz, biomeId));
     float shelterMask = isEaveDrip ? 1.0 : (1.0 - outpostCovered(p));
     opacity = rain * baseAlpha * nearFade * farFade * groundMask * shelterMask;

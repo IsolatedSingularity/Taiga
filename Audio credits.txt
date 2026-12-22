@@ -4,9 +4,10 @@ All recordings below were sourced from Freesound.org under Creative Commons 0 (C
 or noted free game asset licenses, organized cleanly under source/assets/audio/{ambience,foley,horror,music}/
 via source/tools/process_audio.py.
 
-- Snow Footsteps (foley/step00..23, soft00..17, dense00..15, squeak00..15):
+- Snow Footsteps & 3D Stalker Footsteps (foley/step00..23, soft00..17, dense00..15, squeak00..15, roamer_step00..11):
     * JRWEntertainment — "Snow Footsteps Crunch 1 Mono.wav" (Freesound #614137, CC0)
     * kvv_audio        — "FolyFeet_Footsteps-Snow-Crunchy-01" (Freesound #790968, CC0)
+    * krapenitskiy     — "Snow Steps" (Freesound #883836, CC)
 - Frozen Lake Ice Footsteps & Fractures (foley/icestep00..15, ice_crack0..3):
     * SoundsLikeYukon  — "Footsteps on frozen lake" (Freesound #732880, CC0)
     * JackMenhorn      — "Ice Break Crunch Crack Foott 02" (Freesound #213579, CC0)
@@ -15,24 +16,28 @@ via source/tools/process_audio.py.
     * mrh4hn           — "Footsteps on Wood Floor.wav" (Freesound #426620, CC0)
 - Real Outdoor Human Breathing & WSOLA Fast Panicked Breath (foley/breath_in0..2, breath_out0..2, breath_fast_in0..2, breath_fast_out0..2):
     * albertcoetser    — "190135_Slow Breathing Outside" (Freesound #492147, CC0)
-- Night-Only Run Event Warning & Sarah Encounter Voice Lines (horror/run_voice.wav, horror/run_boom.wav, voices/sarah_*.wav):
+- Night-Only Run Event Warning, Sarah Protagonist Voice Lines & Heavy Sub-Bass Cues (horror/run_voice.wav, horror/run_boom.wav, horror/stalker_sub0..2.wav, horror/redtree_sub_loop.wav, voices/sarah_*.wav):
     * alesiadavina     — "Fearful Woman Warns Run Voice Line" (user-supplied raw_audio/voices/)
-    * Sarah            — Whispered scared player encounter reactions (user-supplied raw_audio/voices/)
-    * Deep Sub-Bass Drop (horror/run_boom.wav) — Procedural 43-54 Hz headphone-safe cinema sub drop (source/tools/process_audio.py)
+    * Sarah            — 10 protagonist reaction & dread voice lines via Fish Audio (user-supplied raw_audio/voices/)
+    * Heavy Sub-Bass / 808 Dread Drops & Red Tree Sub-Pulse (horror/run_boom.wav, stalker_sub0..2.wav, redtree_sub_loop.wav) — Procedural headphone-safe 36-54 Hz cinema sub-bass (source/tools/process_audio.py)
 - Scissor Creature Rigged Model (assets/chars/roam_scissors.npz, roam_scissors.png):
     * User-supplied rigged Blender model archived at Archive/characters/Creature.zip (extracted via source/tools/import_psx_chars.py)
 - Cold Rain & Dark Forest Horror Ambience (ambience/rain_horror.wav — full-length unmodified ITU 5.1->stereo):
     * szegvari         — "Winter Fantasy Witch Dark Forest River Coyote Rain Snow Wind Birds Dogs Nature Atmosphere Ambient Surround" (Freesound #609035, CC0)
-- Localized Rain Detail & 3D Spatial Water Droplets (ambience/rain.wav, rain_roof.wav, foley/droplet00..11.wav):
-    * BeeProductive    — "rain dripping.wav" (Freesound #384927, CC0)
+- Localized Cold Rain, Hood Patter, Timber Roof Rain & Real 3D Water Droplets (ambience/rain.wav, rain_hood.wav, rain_roof.wav, rain_far.wav, rain_reflect.wav, foley/droplet00..11.wav):
+    * jaegrover        — "Ambience - Freezing Rain falling on snow-covered leaves" (Freesound #413854, CC0)
+    * juskiddink       — "Rainfall on hat 2" (Freesound #114521, CC-BY — https://freesound.org/s/114521/)
+    * designerschoice  — Nicholas A. Judy / TDC "RainWood" (Freesound #810692, Royalty-Free)
+    * BeeProductive    — "rain dripping.wav" (Freesound #384927, CC0; distant rain_far/rain_reflect stems)
 - Wandering & Dark-Mode Backward Creature Mumbling (horror/creature_mumble0..5, creature_mumble_rev0..5):
     * metrostock99     — "Incoherent Silly Mumbling" (Freesound #514495, CC0)
 - Atmospheric Winter Horror / Unease & Red Tree Space Tracks (horror/horror_void, horror_radio, horror_swell0..2, redtree_space0..1):
     * bernhoftbret     — "Space Flight 9 / 17 / 18" (Freesound #825827, #872168, #887406, CC0)
-- Winter Forest Wind & Gusts (ambience/air.wav, air_mono.wav, gust_sweep.wav):
+- Winter Forest Wind, Howling Storm & Cabin Window Draft (ambience/air_mono.wav, powder_mono.wav, gust_sweep.wav, storm_howl.wav, window_wind.wav):
     * Jonas_Jocys      — "Winter windy forest.WAV" (Freesound #457534, CC0, 6-ch 48 kHz)
-- Snowstorm / Driving Powder Wind (ambience/powder.wav, powder_mono.wav, gust_sweep.wav):
     * HECKFRICKER      — "Winter Snowstorm Ambience" (Freesound #754256, CC0)
+    * DBlover          — "Howling winter storm ambient sounds" (Freesound #505999, CC0)
+    * audible-edge     — "Winter wind whistling through window" (Freesound #69512, CC0)
 - Wind in Pines & Real Falling Snow/Ice Sloughing (ambience/pines_mono.wav, foley/slough0..7.wav):
     * Benjifiguried    — "Wind_in_Pines_with_Snow_and_ice_Falling_from_Trees_Figuried.wav" (#614931, CC0)
 - Celestial Aurora Borealis Shimmer & Evolving PSX Atmosphere (ambience/aurora_mono.wav, aurora_hollow.wav):

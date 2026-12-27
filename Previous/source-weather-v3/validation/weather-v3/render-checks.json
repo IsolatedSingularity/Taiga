@@ -1,9 +1,0 @@
-{
-  "calm_particle_pixels_over_8": 0.00215625,
-  "gust_particle_pixels_over_8": 0.001484375,
-  "terrain_cpu_gpu_max_error_m": 2.5779008865356445e-06,
-  "footprint_changed_fraction": 0.00238671875,
-  "footprint_error_before_erosion": 0.046033854166666666,
-  "footprint_error_after_erosion": 0.009143229166666666,
-  "gust_motion_pixels_over_8_267ms": 0.3162529296875
-}

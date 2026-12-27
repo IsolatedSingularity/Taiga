@@ -1,16 +1,22 @@
 # Files >= 100 MB (exceed GitHub's 100 MiB file size limit)
 /Snow.exe
-/Previous/Snow-v8.exe
-/Previous/Snow-v7.exe
-/Previous/Snow-v6.exe
-/Previous/source-v7.zip
+/Previous/
+/Reference/
 /source/raw_audio/rain/609035__szegvari__winter-fantasy-witch-dark-forest-river-coyote-rain-snow-wind-birds-dogs-nature-atmosphere-ambient-surround.wav
 
-# Large reference archives
-/Reference/Rococo_WIN_Build02.zip
+# Archived & internal development / agent directories
+/.impeccable/
+/Archive/
+/source/.taste-skill/
+/source/validation/
 
-# Local virtual environment and working directory
+# Local virtual environment, builds, captures, logs & secrets
 /work/
+/Screenshots/
+*.log
+.env
+.env.*
+!.env.example
 
 # Python bytecode and test caches
 __pycache__/

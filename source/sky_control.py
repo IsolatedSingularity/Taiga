@@ -31,7 +31,7 @@ SECTION_INK = (138, 152, 164)
 BIOME_SHORT = ('Taiga', 'Frozen Lake', 'Alpine Ridge', 'Outpost')
 
 PANEL_W = 292
-PANEL_H = 428
+PANEL_H = 446
 PILL_W = 266
 PILL_H = 38
 
@@ -197,14 +197,23 @@ class FieldUI:
             col = i % 2
             row = i // 2
             rx = 10 + col * (bw + 6)
-            ry = 28 + row * 32
-            items.append(Item(f'biome{i}', pygame.Rect(rx, ry, bw, 28), 'biome', short_name, i, BIOME_LABELS[i]))
+            ry = 25 + row * 30
+            items.append(Item(f'biome{i}', pygame.Rect(rx, ry, bw, 26), 'biome', short_name, i, BIOME_LABELS[i]))
         notes = getattr(cycle, 'descriptions', ('',) * len(cycle.labels))
-        row_h = 44
+        row_h = 41
         for i, label in enumerate(cycle.labels):
-            ry = 118 + i * (row_h + 3)
+            ry = 109 + i * (row_h + 2)
             note = notes[i] if i < len(notes) else ''
             items.append(Item(f'state{i}', pygame.Rect(10, ry, PANEL_W - 20, row_h), 'weather', label, i, note))
+        monsters_on = bool(prefs.get('monsters', False)) if isinstance(prefs, dict) else False
+        items.append(Item(
+            'monsters',
+            pygame.Rect(10, 378, PANEL_W - 20, 34),
+            'toggle',
+            'Monsters',
+            monsters_on,
+            'Roaming entities',
+        ))
         self.items = items
 
     def focusable(self):
@@ -238,19 +247,29 @@ class FieldUI:
                 return None
             if event.key in (pygame.K_RETURN, pygame.K_SPACE):
                 it = self.items[self.focus]
-                return ('biome', it.value) if it.kind == 'biome' else ('state', it.value)
+                if it.kind == 'biome':
+                    return ('biome', it.value)
+                if it.kind == 'toggle':
+                    return ('setting', (it.key, not bool(it.value)))
+                return ('state', it.value)
             if event.key in (pygame.K_LEFT, pygame.K_RIGHT):
                 step = -1 if event.key == pygame.K_LEFT else 1
                 it = self.items[self.focus]
                 if it.kind == 'biome':
                     return ('biome', (biome_id + step) % len(BIOME_LABELS))
+                if it.kind == 'toggle':
+                    return ('setting', (it.key, not bool(it.value)))
                 return ('state', (cycle.index + step) % len(cycle.labels))
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.keyboard = False
             point = (event.pos[0] - self.panel.x, event.pos[1] - self.panel.y)
             for item in self.items:
                 if item.rect.collidepoint(point):
-                    return ('biome', item.value) if item.kind == 'biome' else ('state', item.value)
+                    if item.kind == 'biome':
+                        return ('biome', item.value)
+                    if item.kind == 'toggle':
+                        return ('setting', (item.key, not bool(item.value)))
+                    return ('state', item.value)
             return ('resume', None)
         return None
 
@@ -305,10 +324,11 @@ class FieldUI:
         self._draw_glass_frame(s, radius=12)
         # Clean spaced uppercase micro-headers
         reg_hdr = _render_spaced(self.micro, 'REGION', SECTION_INK, tracking=2)
-        s.blit(reg_hdr, (12, 11))
-        self._blit_hline(s, GLASS_DIVIDER, 10, PANEL_W - 10, 96)
+        s.blit(reg_hdr, (12, 10))
+        self._blit_hline(s, GLASS_DIVIDER, 10, PANEL_W - 10, 88)
         atm_hdr = _render_spaced(self.micro, 'ATMOSPHERE', SECTION_INK, tracking=2)
-        s.blit(atm_hdr, (12, 102))
+        s.blit(atm_hdr, (12, 94))
+        self._blit_hline(s, GLASS_DIVIDER, 10, PANEL_W - 10, 372)
 
         for idx, item in enumerate(self.items):
             rect = item.rect
@@ -318,19 +338,41 @@ class FieldUI:
                 if selected or hover:
                     self._blit_rect(s, GLASS_SEL if selected else GLASS_HOVER, rect, radius=6)
                 if selected:
-                    self._blit_rect(s, ACCENT_RGBA, (rect.x + 2, rect.y + 6, 2, rect.height - 12), radius=1)
+                    self._blit_rect(s, ACCENT_RGBA, (rect.x + 2, rect.y + 5, 2, rect.height - 10), radius=1)
                 txt = self.biome_font.render(item.label, True, INK if selected else MUTED)
                 s.blit(txt, (rect.x + 11, rect.y + (rect.height - txt.get_height()) // 2))
+            elif item.kind == 'toggle':
+                enabled = bool(item.value)
+                if enabled or hover:
+                    self._blit_rect(s, GLASS_SEL if enabled else GLASS_HOVER, rect, radius=7)
+                if enabled:
+                    self._blit_rect(s, ACCENT_RGBA, (rect.x + 2, rect.y + 7, 2, rect.height - 14), radius=1)
+                lbl = self.biome_font.render(item.label, True, INK if enabled else MUTED)
+                s.blit(lbl, (rect.x + 11, rect.y + (rect.height - lbl.get_height()) // 2))
+                sub = self.micro.render('H', True, SECTION_INK)
+                s.blit(sub, (rect.x + 11 + lbl.get_width() + 7, rect.y + (rect.height - sub.get_height()) // 2 + 1))
+                # Minimalist pill switch on right side
+                sw_w, sw_h = 34, 18
+                sw_x = rect.right - sw_w - 10
+                sw_y = rect.centery - sw_h // 2
+                track_col = (186, 218, 236, 92) if enabled else (214, 228, 238, 28)
+                self._blit_rect(s, track_col, (sw_x, sw_y, sw_w, sw_h), radius=9)
+                self._blit_rect(s, GLASS_BORDER, (sw_x, sw_y, sw_w, sw_h), radius=9, width=1)
+                knob_x = sw_x + sw_w - 15 if enabled else sw_x + 3
+                knob_col = ACCENT_RGBA if enabled else (*MUTED, 210)
+                self._blit_rect(s, knob_col, (knob_x, sw_y + 3, 12, 12), radius=6)
+                state_txt = self.micro.render('ON' if enabled else 'OFF', True, INK if enabled else SECTION_INK)
+                s.blit(state_txt, (sw_x - state_txt.get_width() - 8, rect.y + (rect.height - state_txt.get_height()) // 2 + 1))
             else:
                 widx = item.value
                 selected = (widx == cycle.index)
                 if selected or hover:
                     self._blit_rect(s, GLASS_SEL if selected else GLASS_HOVER, rect, radius=7)
                 if selected:
-                    self._blit_rect(s, ACCENT_RGBA, (rect.x + 2, rect.y + 8, 2, rect.height - 16), radius=1)
+                    self._blit_rect(s, ACCENT_RGBA, (rect.x + 2, rect.y + 7, 2, rect.height - 14), radius=1)
                 weather_icon(s, widx, (rect.x + 22, rect.centery), color=INK if selected else MUTED)
-                s.blit(self.font.render(item.label, True, INK if selected else (216, 222, 226)), (rect.x + 42, rect.y + 5))
-                s.blit(self.small.render(item.note, True, MUTED), (rect.x + 42, rect.y + 24))
+                s.blit(self.font.render(item.label, True, INK if selected else (216, 222, 226)), (rect.x + 42, rect.y + 4))
+                s.blit(self.small.render(item.note, True, MUTED), (rect.x + 42, rect.y + 22))
             if self.open and self.keyboard and idx == self.focus:
                 self._blit_rect(s, ACCENT_RGBA, rect.inflate(-1, -1), radius=6, width=1)
 
@@ -343,6 +385,6 @@ class FieldUI:
             bar_w = max(4, round(cycle.progress * (PANEL_W - 24)))
             self._blit_rect(s, ACCENT_RGBA, (12, PANEL_H - 14, bar_w, 2), radius=1)
         else:
-            ht = self.micro.render('TAB CLOSE   ·   CTRL COLLAPSE', True, SECTION_INK)
+            ht = self.micro.render('TAB CLOSE  ·  CTRL COLLAPSE  ·  H MONSTERS', True, SECTION_INK)
             s.blit(ht, (12, PANEL_H - 20))
         return s, self.panel

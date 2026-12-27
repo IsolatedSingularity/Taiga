@@ -144,15 +144,54 @@ def test_selector_fits_and_operates_all_biomes_and_weathers(size):
     c = WinterWeatherCycle(0)
     ui.open = True
     ui.layout(size, c, DEFAULTS, None, 0)
-    assert len(ui.items) == 4 + 6
+    assert len(ui.items) == 4 + 6 + 1
     assert pygame.Rect((0, 0), size).contains(ui.panel)
     for item in ui.items:
         pt = (ui.panel.x + item.rect.centerx, ui.panel.y + item.rect.centery)
         res = ui.handle(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=pt), size, c, DEFAULTS, None, 0)
-        expected = ('biome', item.value) if item.kind == 'biome' else ('state', item.value)
+        if item.kind == 'biome':
+            expected = ('biome', item.value)
+        elif item.kind == 'toggle':
+            expected = ('setting', (item.key, not bool(item.value)))
+        else:
+            expected = ('state', item.value)
         assert res == expected
     surf, rect = ui.draw(size, c, DEFAULTS, None, 'Photograph saved.', 2)
     assert surf.get_size() == rect.size
+    prefs_on = dict(DEFAULTS, monsters=True)
+    surf_on, rect_on = ui.draw(size, c, prefs_on, None, '', 0)
+    assert surf_on.get_size() == rect_on.size
+
+
+def test_monsters_toggle_defaults_off_and_preserves_red_tree_atmosphere():
+    import preferences
+    from biomes import red_tree_world_pos
+    from unease import UneaseDirector
+
+    assert DEFAULTS['monsters'] is False
+    assert preferences.sanitize({'monsters': True})['monsters'] is True
+    assert preferences.sanitize({'monsters': 'invalid'})['monsters'] is False
+
+    # With monsters_enabled=False, Red Tree Dark Mode + night-only Run card still fire,
+    # while peripheral shadow silhouettes and prowling creature vocalizations stay suppressed.
+    u = UneaseDirector(seed=42)
+    rt = red_tree_world_pos(0)
+    pos = np.array([float(rt[0]) + 28.0, 1.7, float(rt[2]) - 22.0])
+    look_rt = np.array([float(rt[0]), float(rt[1]) + 5.2, float(rt[2])]) - pos
+    look_rt /= np.linalg.norm(look_rt)
+    c_night = WinterWeatherCycle(5)
+    run_cards = 0
+    creatures = 0
+    for _ in range(100):
+        ev = u.update(0.1, pos, look_rt, 0.0, 0, c_night, daylight=0.0, monsters_enabled=False)
+        if ev['run_card']:
+            run_cards += 1
+        if ev['creature'] is not None:
+            creatures += 1
+        assert u.figure_inst is None and u.figure_pos is None
+    assert u.red_tree_active and u.red_tree_dark > 0.90
+    assert run_cards == 1
+    assert creatures == 0
 
 
 def test_file_structure_has_no_empty_raw_audio_folders():

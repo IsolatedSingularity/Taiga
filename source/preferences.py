@@ -10,6 +10,7 @@ DEFAULTS = {
     'structures': .8,
     'piano': False,
     'sway': True,
+    'monsters': False,
     'exposure': 1.,
     'sensitivity': 1.,
     'pixels': 2,

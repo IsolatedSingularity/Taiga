@@ -924,7 +924,7 @@ class Renderer:
         key = (
             ui.open, ui.collapsed, ui.focus, ui.keyboard, ui.revision,
             biome_id, cycle.index, round(cycle.progress * 20),
-            getattr(audio, 'muted', False), self.size, hovered, notice,
+            getattr(audio, 'muted', False), bool(prefs.get('monsters', False)), self.size, hovered, notice,
         )
         if key != self.ui_key:
             surface, self.ui_rect = ui.draw(self.size, cycle, prefs, audio, notice, biome_id)
@@ -985,6 +985,8 @@ def main():
     parser.add_argument('--dark-converge', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--inspect-scissors', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--open-ui', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--monsters', dest='monsters_override', action='store_true', default=None, help=argparse.SUPPRESS)
+    parser.add_argument('--no-monsters', dest='monsters_override', action='store_false', help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     if args.silent:
@@ -1007,6 +1009,10 @@ def main():
 
     settings_path = Path(args.settings) if args.settings else HOME / 'Settings.json'
     prefs = preferences.load(settings_path)
+    if args.monsters_override is not None:
+        prefs['monsters'] = bool(args.monsters_override)
+    elif args.inspect_scissors:
+        prefs['monsters'] = True
     renderer = Renderer(size, prefs['scale'] if args.scale is None else max(.5, min(1., args.scale)))
     renderer.pixel_size = prefs['pixels']
     renderer.dither_level = prefs['dither']
@@ -1290,6 +1296,27 @@ def main():
                 soundscape.piano_enabled = value
                 notice = 'Piano on' if value else 'Piano off'
                 notice_until = elapsed + 2.0
+            elif key == 'monsters':
+                enabled = bool(value)
+                prefs['monsters'] = enabled
+                soundscape.play_ui('toggle', muted=muted)
+                if enabled:
+                    roamer_dir.reset_biome(renderer.biome_id, scatter=renderer.scatter)
+                    notice = 'Monsters on'
+                else:
+                    roamer_dir.pending_steps.clear()
+                    roamer_dir.pending_shears.clear()
+                    roamer_dir.pending_chatter.clear()
+                    roamer_dir.active_stalker_near = False
+                    roamer_dir.nearest_dist = 999.0
+                    unease.figure_inst = None
+                    unease.figure_pos = None
+                    unease.figure_stare_t = 0.0
+                    unease.figure_life = 0.0
+                    sarah_gaze_hold.clear()
+                    soundscape.stop_monster_audio()
+                    notice = 'Monsters off'
+                notice_until = elapsed + 2.0
             persist()
         ui.revision += 1
 
@@ -1353,6 +1380,8 @@ def main():
                     action(('setting', ('piano', not prefs['piano'])))
                 elif e.key == pygame.K_b:
                     action(('setting', ('sway', not prefs['sway'])))
+                elif e.key == pygame.K_h and not getattr(e, 'repeat', False):
+                    action(('setting', ('monsters', not bool(prefs.get('monsters', False)))))
                 elif e.key == pygame.K_F2:
                     action(('setting', ('pixels', {3: 2, 2: 1, 1: 3}[renderer.pixel_size])))
                 elif e.key == pygame.K_F3:
@@ -1531,10 +1560,12 @@ def main():
         basis = camera_basis(yaw, pitch, roll)
         wind_travel += sim_dt * wind
 
+        monsters_on = bool(prefs.get('monsters', False))
         # Subtle always-active atmospheric winter unease director (pauses stare timers cleanly while Tab menu is open)
         unease_ev = unease.update(
             sim_dt, pos, basis[:, 2], speed, renderer.biome_id, cycle, daylight,
-            paused=ui.open, stalker_active_near=roamer_dir.active_stalker_near,
+            paused=ui.open, stalker_active_near=(roamer_dir.active_stalker_near if monsters_on else False),
+            monsters_enabled=monsters_on,
         )
         while unease.pending_stamps:
             fx_s, fz_s, fy_s, foot_s, soft_s = unease.pending_stamps.pop(0)
@@ -1543,13 +1574,13 @@ def main():
             soundscape.play_phantom_step(unease_ev['phantom_step'], muted=muted, active=active)
         if unease_ev['horror_swell'] is not None:
             soundscape.play_horror_swell(unease_ev['horror_swell'], muted=muted, active=active, env_gain=prefs['structures'])
-        if unease_ev['creature'] is not None:
+        if monsters_on and unease_ev['creature'] is not None:
             soundscape.play_creature(renderer.biome_id, unease_ev['creature'], muted=muted, active=active, env_gain=prefs['structures'])
         if unease_ev.get('red_tree_tremor') is not None:
             soundscape.play_redtree_anomaly(unease_ev['red_tree_tremor'], kind='tremor', muted=muted, active=active)
         if unease_ev.get('red_tree_sink') is not None:
             soundscape.play_redtree_anomaly(unease_ev['red_tree_sink'], kind='sink', muted=muted, active=active)
-        if unease_ev.get('red_mode_locked'):
+        if monsters_on and unease_ev.get('red_mode_locked'):
             # Probabilistic monster growl on Red Mode activation — NEVER always (~62%), and NEVER when night Run card fires!
             if not unease_ev.get('is_aurora_night') and sarah_rng.random() < 0.62:
                 soundscape.play_redmode_growl(muted=muted, active=active)
@@ -1561,22 +1592,26 @@ def main():
         red_dark_val = max(float(unease.red_tree_dark), float(args.red_dark))
         dark_mode_converge = bool(unease.red_tree_active or args.dark_converge or red_dark_val >= 0.45)
 
-        roamer_dir.update(
-            sim_dt, pos, renderer.biome_id, renderer.ground,
-            scatter=renderer.scatter, dark_mode=dark_mode_converge, player_yaw=yaw,
-            player_forward=basis[:, 2], player_speed=speed,
-            weather_cover=max(float(cycle.rain), float(cycle.whiteout) * 0.90),
-        )
-        # Emit real stride-synced 3D snow footsteps (883836), Scissor metallic shear snaps & skeletal teeth chatter!
-        while roamer_dir.pending_steps:
-            st_pos, st_arch = roamer_dir.pending_steps.pop(0)
-            soundscape.play_roamer_step(st_pos, player_pos=pos, archetype=st_arch, rain=cycle.rain, muted=muted, active=active)
-        while roamer_dir.pending_shears:
-            sh_pos, sh_dram = roamer_dir.pending_shears.pop(0)
-            soundscape.play_scissor_shear(sh_pos, muted=muted, active=active, dramatic=sh_dram)
-        while roamer_dir.pending_chatter:
-            ch_pos, ch_arch = roamer_dir.pending_chatter.pop(0)
-            soundscape.play_teeth_chatter(ch_pos, archetype=ch_arch, muted=muted, active=active)
+        if monsters_on:
+            roamer_dir.update(
+                sim_dt, pos, renderer.biome_id, renderer.ground,
+                scatter=renderer.scatter, dark_mode=dark_mode_converge, player_yaw=yaw,
+                player_forward=basis[:, 2], player_speed=speed,
+                weather_cover=max(float(cycle.rain), float(cycle.whiteout) * 0.90),
+            )
+            # Emit real stride-synced 3D snow footsteps (883836), Scissor metallic shear snaps & skeletal teeth chatter!
+            while roamer_dir.pending_steps:
+                st_pos, st_arch = roamer_dir.pending_steps.pop(0)
+                soundscape.play_roamer_step(st_pos, player_pos=pos, archetype=st_arch, rain=cycle.rain, muted=muted, active=active)
+            while roamer_dir.pending_shears:
+                sh_pos, sh_dram = roamer_dir.pending_shears.pop(0)
+                soundscape.play_scissor_shear(sh_pos, muted=muted, active=active, dramatic=sh_dram)
+            while roamer_dir.pending_chatter:
+                ch_pos, ch_arch = roamer_dir.pending_chatter.pop(0)
+                soundscape.play_teeth_chatter(ch_pos, archetype=ch_arch, muted=muted, active=active)
+        else:
+            roamer_dir.active_stalker_near = False
+            roamer_dir.nearest_dist = 999.0
 
         # Exertion + Dark Mode approaching-creature breathing cadence (WSOLA pitch-preserved fast breath -> ZERO chipmunk!)
         if speed > 3.6:
@@ -1586,9 +1621,11 @@ def main():
         else:
             exertion = max(0.0, exertion - sim_dt * 0.14)
 
-        if dark_mode_converge:
+        if dark_mode_converge and monsters_on:
             closeness = max(0.0, min(1.0, 1.0 - (float(roamer_dir.nearest_dist) - 4.0) / 42.0))
             panic_target = max(0.62, closeness)
+        elif dark_mode_converge:
+            panic_target = 0.28
         else:
             panic_target = 0.0
         panic_breath += (panic_target - panic_breath) * min(1.0, sim_dt * (1.8 if panic_target > panic_breath else 0.55))
@@ -1623,94 +1660,95 @@ def main():
         #     seen in the dark (<= 13.5m, clear sightline); creature/panic lines stay vocal-clear without spam!
         if active and not ui.open and elapsed > (0.6 if args.inspect_scissors else 2.2):
             if dark_mode_converge:
-                # A. Red Tree Dark Mode close sightings (unobstructed <= 13.5m inside green vision aura!)
-                sight_max = 13.5
-                cam_fwd = basis[:, 2]
-                first_close_idx = -1
-                seen_scissors_idx = -1
-                seen_staring_idx = -1
-                seen_other_idx = -1
-                for r_idx, rm in enumerate(roamer_dir.roamers):
-                    aim_h = (1.65 if rm.archetype == 'scissors' else 1.38) * rm.scale
-                    to_rm = np.array([
-                        float(rm.pos[0]) - float(pos[0]),
-                        (float(rm.pos[1]) + aim_h) - float(pos[1]),
-                        float(rm.pos[2]) - float(pos[2]),
-                    ], dtype=float)
-                    rdist = float(np.linalg.norm(to_rm))
-                    in_sight = (
-                        (1.5 <= rdist <= sight_max)
-                        and (float(np.dot(to_rm / max(rdist, 1e-4), cam_fwd)) > 0.86)
-                        and has_clear_line_of_sight(pos, rm.pos)
+                if monsters_on:
+                    # A. Red Tree Dark Mode close sightings (unobstructed <= 13.5m inside green vision aura!)
+                    sight_max = 13.5
+                    cam_fwd = basis[:, 2]
+                    first_close_idx = -1
+                    seen_scissors_idx = -1
+                    seen_staring_idx = -1
+                    seen_other_idx = -1
+                    for r_idx, rm in enumerate(roamer_dir.roamers):
+                        aim_h = (1.65 if rm.archetype == 'scissors' else 1.38) * rm.scale
+                        to_rm = np.array([
+                            float(rm.pos[0]) - float(pos[0]),
+                            (float(rm.pos[1]) + aim_h) - float(pos[1]),
+                            float(rm.pos[2]) - float(pos[2]),
+                        ], dtype=float)
+                        rdist = float(np.linalg.norm(to_rm))
+                        in_sight = (
+                            (1.5 <= rdist <= sight_max)
+                            and (float(np.dot(to_rm / max(rdist, 1e-4), cam_fwd)) > 0.86)
+                            and has_clear_line_of_sight(pos, rm.pos)
+                        )
+                        if in_sight:
+                            sarah_gaze_hold[r_idx] = sarah_gaze_hold.get(r_idx, 0.0) + sim_dt
+                            if sarah_gaze_hold[r_idx] >= 0.10:
+                                if first_close_idx < 0:
+                                    first_close_idx = r_idx
+                                if rm.archetype == 'scissors':
+                                    seen_scissors_idx = r_idx
+                                elif rm.staring > 0.70 and seen_staring_idx < 0:
+                                    seen_staring_idx = r_idx
+                                elif seen_other_idx < 0:
+                                    seen_other_idx = r_idx
+                        else:
+                            sarah_gaze_hold[r_idx] = max(0.0, sarah_gaze_hold.get(r_idx, 0.0) - sim_dt * 2.5)
+
+                    # ONCE per Dark Mode encounter: zoom + heavy 808 boom strictly on the FIRST close enemy seen in the dark!
+                    if first_close_idx >= 0 and not dark_first_enemy_zoom_done:
+                        dark_first_enemy_zoom_done = True
+                        rm0 = roamer_dir.roamers[first_close_idx]
+                        sub_v = 2 if rm0.archetype == 'scissors' else (1 if rm0.archetype == 'monster' else 0)
+                        soundscape.play_stalker_sub(variant=sub_v, gain=0.94, muted=muted, active=active)
+                        trigger_cinematic_zoom(0.145, 3.0)
+
+                    # B. Panic & encirclement lines (NO extra zoom/boom spam — clean emotional reactions!)
+                    close_count = sum(
+                        1 for rm in roamer_dir.roamers
+                        if math.hypot(float(rm.pos[0]) - float(pos[0]), float(rm.pos[2]) - float(pos[2])) <= 6.8
                     )
-                    if in_sight:
-                        sarah_gaze_hold[r_idx] = sarah_gaze_hold.get(r_idx, 0.0) + sim_dt
-                        if sarah_gaze_hold[r_idx] >= 0.10:
-                            if first_close_idx < 0:
-                                first_close_idx = r_idx
-                            if rm.archetype == 'scissors':
-                                seen_scissors_idx = r_idx
-                            elif rm.staring > 0.70 and seen_staring_idx < 0:
-                                seen_staring_idx = r_idx
-                            elif seen_other_idx < 0:
-                                seen_other_idx = r_idx
-                    else:
-                        sarah_gaze_hold[r_idx] = max(0.0, sarah_gaze_hold.get(r_idx, 0.0) - sim_dt * 2.5)
-
-                # ONCE per Dark Mode encounter: zoom + heavy 808 boom strictly on the FIRST close enemy seen in the dark!
-                if first_close_idx >= 0 and not dark_first_enemy_zoom_done:
-                    dark_first_enemy_zoom_done = True
-                    rm0 = roamer_dir.roamers[first_close_idx]
-                    sub_v = 2 if rm0.archetype == 'scissors' else (1 if rm0.archetype == 'monster' else 0)
-                    soundscape.play_stalker_sub(variant=sub_v, gain=0.94, muted=muted, active=active)
-                    trigger_cinematic_zoom(0.145, 3.0)
-
-                # B. Panic & encirclement lines (NO extra zoom/boom spam — clean emotional reactions!)
-                close_count = sum(
-                    1 for rm in roamer_dir.roamers
-                    if math.hypot(float(rm.pos[0]) - float(pos[0]), float(rm.pos[2]) - float(pos[2])) <= 6.8
-                )
-                if not sarah_dark_get_away_spoken and roamer_dir.nearest_dist <= 7.4 and not soundscape.is_run_voice_playing():
-                    if soundscape.play_sarah_voice('get_away', muted=muted, active=active, priority=True):
-                        sarah_lines_triggered.append('get_away')
-                        sarah_dark_get_away_spoken = True
-                        sarah_dark_get_away_at = elapsed
-                        sarah_cooldown_until = elapsed + 7.5
-                elif (
-                    sarah_dark_get_away_spoken
-                    and not sarah_dark_fucked_spoken
-                    and close_count >= 2
-                    and (elapsed - sarah_dark_get_away_at) >= 5.2
-                    and not soundscape.is_sarah_playing()
-                    and not soundscape.is_run_voice_playing()
-                ):
-                    if soundscape.play_sarah_voice('im_fucked', muted=muted, active=active, priority=True):
-                        sarah_lines_triggered.append('im_fucked')
-                        sarah_dark_fucked_spoken = True
-                        sarah_cooldown_until = elapsed + 11.0
-                elif seen_scissors_idx >= 0 and elapsed >= sarah_scissors_until and not soundscape.is_sarah_playing() and not soundscape.is_run_voice_playing():
-                    if soundscape.play_sarah_voice('what_is_that', muted=muted, active=active):
-                        sarah_lines_triggered.append('what_is_that')
-                        sarah_scissors_until = elapsed + 75.0
-                        sarah_cooldown_until = elapsed + 14.0
-                        sarah_seen_until[seen_scissors_idx] = elapsed + 65.0
-                elif seen_staring_idx >= 0 and elapsed >= sarah_sees_me_until and elapsed >= sarah_cooldown_until and not soundscape.is_sarah_playing() and not soundscape.is_run_voice_playing():
-                    if soundscape.play_sarah_voice('sees_me', muted=muted, active=active):
-                        sarah_lines_triggered.append('sees_me')
-                        sarah_sees_me_until = elapsed + 95.0
-                        sarah_cooldown_until = elapsed + 16.0
-                        sarah_seen_until[seen_staring_idx] = elapsed + 65.0
-                elif (seen_other_idx >= 0 or seen_staring_idx >= 0) and elapsed >= sarah_cooldown_until and not soundscape.is_sarah_playing() and not soundscape.is_run_voice_playing():
-                    pick_idx = seen_other_idx if seen_other_idx >= 0 else seen_staring_idx
-                    if elapsed >= sarah_seen_until.get(pick_idx, 0.0):
-                        if not sarah_short_queue:
-                            sarah_short_queue = ['oh_shit', 'fuck', 'what', 'kidding']
-                            sarah_rng.shuffle(sarah_short_queue)
-                        vkey = sarah_short_queue.pop(0)
-                        if soundscape.play_sarah_voice(vkey, muted=muted, active=active):
-                            sarah_lines_triggered.append(vkey)
-                            sarah_cooldown_until = elapsed + 11.5
-                            sarah_seen_until[pick_idx] = elapsed + 48.0
+                    if not sarah_dark_get_away_spoken and roamer_dir.nearest_dist <= 7.4 and not soundscape.is_run_voice_playing():
+                        if soundscape.play_sarah_voice('get_away', muted=muted, active=active, priority=True):
+                            sarah_lines_triggered.append('get_away')
+                            sarah_dark_get_away_spoken = True
+                            sarah_dark_get_away_at = elapsed
+                            sarah_cooldown_until = elapsed + 7.5
+                    elif (
+                        sarah_dark_get_away_spoken
+                        and not sarah_dark_fucked_spoken
+                        and close_count >= 2
+                        and (elapsed - sarah_dark_get_away_at) >= 5.2
+                        and not soundscape.is_sarah_playing()
+                        and not soundscape.is_run_voice_playing()
+                    ):
+                        if soundscape.play_sarah_voice('im_fucked', muted=muted, active=active, priority=True):
+                            sarah_lines_triggered.append('im_fucked')
+                            sarah_dark_fucked_spoken = True
+                            sarah_cooldown_until = elapsed + 11.0
+                    elif seen_scissors_idx >= 0 and elapsed >= sarah_scissors_until and not soundscape.is_sarah_playing() and not soundscape.is_run_voice_playing():
+                        if soundscape.play_sarah_voice('what_is_that', muted=muted, active=active):
+                            sarah_lines_triggered.append('what_is_that')
+                            sarah_scissors_until = elapsed + 75.0
+                            sarah_cooldown_until = elapsed + 14.0
+                            sarah_seen_until[seen_scissors_idx] = elapsed + 65.0
+                    elif seen_staring_idx >= 0 and elapsed >= sarah_sees_me_until and elapsed >= sarah_cooldown_until and not soundscape.is_sarah_playing() and not soundscape.is_run_voice_playing():
+                        if soundscape.play_sarah_voice('sees_me', muted=muted, active=active):
+                            sarah_lines_triggered.append('sees_me')
+                            sarah_sees_me_until = elapsed + 95.0
+                            sarah_cooldown_until = elapsed + 16.0
+                            sarah_seen_until[seen_staring_idx] = elapsed + 65.0
+                    elif (seen_other_idx >= 0 or seen_staring_idx >= 0) and elapsed >= sarah_cooldown_until and not soundscape.is_sarah_playing() and not soundscape.is_run_voice_playing():
+                        pick_idx = seen_other_idx if seen_other_idx >= 0 else seen_staring_idx
+                        if elapsed >= sarah_seen_until.get(pick_idx, 0.0):
+                            if not sarah_short_queue:
+                                sarah_short_queue = ['oh_shit', 'fuck', 'what', 'kidding']
+                                sarah_rng.shuffle(sarah_short_queue)
+                            vkey = sarah_short_queue.pop(0)
+                            if soundscape.play_sarah_voice(vkey, muted=muted, active=active):
+                                sarah_lines_triggered.append(vkey)
+                                sarah_cooldown_until = elapsed + 11.5
+                                sarah_seen_until[pick_idx] = elapsed + 48.0
             else:
                 # Reset Dark Mode speech & first-enemy zoom flags cleanly when back in normal world
                 sarah_dark_get_away_spoken = False
@@ -1767,7 +1805,8 @@ def main():
             monolith_pos=unease.monolith_pos, monolith_strength=unease.monolith_strength,
             red_tree_dark=red_dark_val, red_tree_track=unease.red_tree_track,
             red_tree_near=unease.red_tree_near,
-            roamers=roamer_dir.roamers, dark_mode_converge=dark_mode_converge,
+            roamers=(roamer_dir.roamers if monsters_on else None),
+            dark_mode_converge=(dark_mode_converge if monsters_on else False),
             whiteout=cycle.whiteout, red_tree_stare=min(1.0, unease.red_tree_stare / 3.4),
         )
 
@@ -1783,7 +1822,7 @@ def main():
                 renderer.footprints.stamp(float(pos[0]), float(pos[2]), yaw, renderer.footprints.count % 2, softness)
 
         extra_props = {}
-        if unease.figure_inst is not None:
+        if monsters_on and unease.figure_inst is not None:
             extra_props['figure'] = unease.figure_inst
         if unease.monolith_inst is not None:
             extra_props['monolith'] = unease.monolith_inst
@@ -1806,7 +1845,7 @@ def main():
                 pos, basis, t, g, wind_travel, breath, sim_dt, cycle, air, wind,
                 breath_phase=breath_phase, shelter_mask=sh, lantern_mul=unease.lantern_mul,
                 extra_props=extra_props, red_tree_dark=red_dark_val,
-                player_body=player_body, roamers=roamer_dir.roamers,
+                player_body=player_body, roamers=(roamer_dir.roamers if monsters_on else None),
                 tan_half_fov=tan_half_fov,
                 red_tree_shake=float(unease.red_tree_shake),
                 red_tree_sink=float(unease.red_tree_sink),
@@ -1941,7 +1980,8 @@ def main():
         'sarah_voice_count': soundscape.sarah_voice_count,
         'sarah_lines_triggered': sarah_lines_triggered,
         'zoom_max_seen': round(float(zoom_max_seen), 4),
-        'dweller_count': len(roamer_dir.roamers),
+        'dweller_count': len(roamer_dir.roamers) if prefs.get('monsters', False) else 0,
+        'monsters_enabled': bool(prefs.get('monsters', False)),
         'redtree_track_active': soundscape.redtree_active_idx,
         'run_card_shown': run_card_shown,
         'roamer_nearest_dist': round(float(roamer_dir.nearest_dist), 2),

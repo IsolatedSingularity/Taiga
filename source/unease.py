@@ -118,6 +118,7 @@ class UneaseDirector:
         daylight: float,
         paused: bool = False,
         stalker_active_near: bool = False,
+        monsters_enabled: bool = True,
     ):
         """Advance all subtle unease systems. Returns dict of optional one-shot audio/UI triggers."""
         events = {
@@ -260,7 +261,7 @@ class UneaseDirector:
                     self.run_card_triggered = True
                     events['run_card'] = True
                 # Prowling horror creature vocalizes in 3D darkness just beyond your green vision aura!
-                if self.age >= self.next_creature:
+                if monsters_enabled and self.age >= self.next_creature:
                     ang = math.atan2(fx, fz) + self.rng.choice((-1.0, 1.0)) * self.rng.uniform(0.75, 2.35)
                     cdist = self.rng.uniform(17.0, 30.0)
                     cx = float(p[0]) + math.sin(ang) * cdist
@@ -308,7 +309,12 @@ class UneaseDirector:
             self.next_tracks = self.age + self.rng.uniform(52.0, 105.0) / (0.75 + 0.5 * mood)
 
         # ---- 3. Peripheral Still Silhouette Between Trees (vanishes if stared at or approached) ----
-        if self.figure_pos is not None:
+        if not monsters_enabled:
+            self.figure_pos = None
+            self.figure_inst = None
+            self.figure_stare_t = 0.0
+            self.figure_life = 0.0
+        elif self.figure_pos is not None:
             self.figure_life -= dt
             dv = self.figure_pos - p
             dist = math.hypot(float(dv[0]), float(dv[2]))

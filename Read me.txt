@@ -28,6 +28,7 @@ CONTROLS
   Shift / C            Run / slower pace
   Q                    Keep walking / stop
   M / P                Mute all audio / toggle optional distant piano
+  H                    Toggle roaming horror monsters on/off (default: off)
   B                    Camera sway on/off
   F2                   Integer retro pixel grid: 2x2 (default) / 1x1 / 3x3
   F3                   Internal render scale: 100% (default) / 50% / 75%

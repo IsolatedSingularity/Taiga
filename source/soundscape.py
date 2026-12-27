@@ -1018,6 +1018,24 @@ class WinterSoundscape:
         if not scissor_found and self.al_scissor_chatter_loop is not None and self.al_scissor_chatter_loop.is_playing():
             self.al_scissor_chatter_loop.stop()
 
+    def stop_monster_audio(self):
+        """Immediately silence all monster/creature 3D sources while preserving Red Tree & winter atmosphere."""
+        if not self.al.enabled:
+            return
+        for src in (
+            self.al_event_creature, self.al_shear_src, self.al_chatter_src,
+            self.al_scissor_chatter_loop, self.al_stalker_sub_src, self.al_redmode_growl_src,
+        ):
+            if src is not None:
+                src.stop()
+        for src in self.al_roamer_srcs:
+            src.stop()
+        for bsrc in self.al_roamer_breath_srcs:
+            bsrc.stop()
+        for src in self.roamer_step_pool:
+            src.stop()
+        self.roamer_was_dark = False
+
     def reset_biome(self):
         if self.al.enabled:
             for src in (

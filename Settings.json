@@ -5,6 +5,7 @@
   "structures": 0.8,
   "piano": false,
   "sway": false,
+  "monsters": false,
   "exposure": 1.0,
   "sensitivity": 1.0,
   "pixels": 2,
